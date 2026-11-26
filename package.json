@@ -6,6 +6,11 @@
     "server",
     "web"
   ],
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "docker compose up",
+    "test": "docker compose run --rm dev npm test -w server"
+  },
   "engines": {
     "node": ">=26"
   }

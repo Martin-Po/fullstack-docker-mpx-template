@@ -1,0 +1,53 @@
+# Solo para desarrollo en tu PC. En la Pi la app corre con la imagen que arma
+# la CI y con un compose propio que genera nueva-app en el repo infra.
+#
+#   Primera vez:  npm run setup   (genera los secretos en secrets/)
+#   Levantar:     npm run dev     (Ctrl+C para parar)
+#   Tests:        npm test
+
+services:
+  db:
+    image: postgres:15-alpine # La misma versión que en la Pi
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_DB: app
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      # Solo desde tu PC, para conectarte con un cliente como DBeaver
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  dev:
+    image: node:26-alpine
+    working_dir: /app
+    # Instala las dependencias si cambió algo y arranca con recarga en caliente
+    command: sh -c "npm install --no-fund --no-audit && npm run dev -w server"
+    environment:
+      NODE_ENV: development
+      DB_HOST: db
+      DB_NAME: app
+      DB_USER: app
+    secrets:
+      - db_password
+    volumes:
+      - .:/app
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
+
+volumes:
+  db_data:
