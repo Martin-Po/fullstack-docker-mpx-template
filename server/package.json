@@ -7,7 +7,9 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:seed": "node scripts/seed.ts",
+    "db:prune": "node scripts/prune-db.ts"
   },
   "dependencies": {
     "express": "^5.3.0",

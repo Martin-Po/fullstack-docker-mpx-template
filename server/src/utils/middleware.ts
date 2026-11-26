@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from 'express'
+import { z } from 'zod'
 import config from './config.ts'
 import logger from './logger.ts'
 
@@ -35,6 +36,15 @@ const clientErrorStatus = (error: unknown): number | undefined => {
 
 // Toda ruta que falla termina acá. Express 5 ya manda acá los errores de las rutas async.
 const errorHandler = (error: unknown, request: Request, response: Response, _next: NextFunction) => {
+  // Datos inválidos en un body validado con zod: dice qué campo falló y por qué
+  if (error instanceof z.ZodError) {
+    response.status(400).json({
+      error: 'validation failed',
+      details: error.issues.map((issue) => ({ field: issue.path.join('.'), message: issue.message })),
+    })
+    return
+  }
+
   const status = clientErrorStatus(error)
   if (status && error instanceof Error) {
     response.status(status).json({ error: error.message })

@@ -2,6 +2,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
 
+// Los mensajes de validación de zod, en castellano para toda la app
+z.config(z.locales.es())
+
 // app.env (en la raíz del repo) tiene el nombre de la app.
 // Una variable de entorno con el mismo nombre lo pisa.
 const appEnvPath = path.resolve(import.meta.dirname, '../../../app.env')
