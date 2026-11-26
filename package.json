@@ -1,0 +1,12 @@
+{
+  "name": "mpx-template",
+  "private": true,
+  "description": "Base para apps rápidas: Express + React + Postgres en un solo contenedor",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=26"
+  }
+}

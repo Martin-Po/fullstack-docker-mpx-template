@@ -1,19 +1,22 @@
-# Node
+# Dependencias
 node_modules/
-npm-debug.log
 
-# Windows basura
+# Builds
+dist/
+
+# Secretos: los genera `npm run setup` en local y `nueva-app` en la Pi
+secrets/
+.env
+
+# Logs
+logs/
+*.log
+
+# Restos de la v1 (rama main) que quedan en el disco al cambiar de rama
+backend/
+frontend/
+
+# Sistema
 Thumbs.db
 Desktop.ini
-
-# Apps & Secrets
-.env
-backend/config/*.json
-backend/uploads/*
-!backend/uploads/.gitkeep
-*.pdf
-
-# Docker & Build
-dist/
-build/
-secrets/
+.DS_Store

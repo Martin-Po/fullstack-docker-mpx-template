@@ -1,0 +1,20 @@
+# A la imagen entra solo lo necesario para compilar la app.
+
+# Nunca: secretos ni git
+secrets
+.env
+.git
+
+# Se instala y se compila adentro de la imagen
+**/node_modules
+**/dist
+
+# Restos de la v1 que quedan en el disco
+backend
+frontend
+
+# No hace falta para compilar
+logs
+**/*.log
+.github
+*.md
