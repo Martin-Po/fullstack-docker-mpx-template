@@ -1,0 +1,22 @@
+{
+  // Para el editor y el chequeo de tipos (src y tests). No genera archivos.
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "nodenext",
+    "types": ["node"],
+
+    // TypeScript estricto
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+
+    // Solo sintaxis que Node puede ejecutar directo (sin enums ni namespaces).
+    // Los imports llevan .ts, igual que el nombre del archivo; al compilar pasan a .js.
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "rewriteRelativeImportExtensions": true,
+
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src", "tests"]
+}
