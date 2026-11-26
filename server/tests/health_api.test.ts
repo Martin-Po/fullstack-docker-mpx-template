@@ -1,18 +1,32 @@
-import { describe, test, expect } from 'vitest'
+import { describe, test, expect, afterAll, vi } from 'vitest'
 import supertest from 'supertest'
 import app from '../src/app.ts'
 import config from '../src/utils/config.ts'
+import { pool } from '../src/utils/db.ts'
 
 const api = supertest(app)
 
+afterAll(async () => {
+  await pool.end()
+})
+
 describe('health', () => {
-  test('responde ok bajo la ruta de la app', async () => {
+  test('responde ok y llega a la base', async () => {
     const response = await api
       .get(`${config.BASE_PATH}/api/health`)
       .expect(200)
       .expect('Content-Type', /application\/json/)
 
-    expect(response.body.status).toBe('ok')
+    expect(response.body).toEqual({ status: 'ok', db: 'ok' })
+  })
+
+  test('si la base no responde, devuelve 503', async () => {
+    // Simula que la base no contesta solo en esta consulta
+    vi.spyOn(pool, 'query').mockRejectedValueOnce(new Error('sin base'))
+
+    const response = await api.get(`${config.BASE_PATH}/api/health`).expect(503)
+
+    expect(response.body).toEqual({ status: 'error', db: 'unreachable' })
   })
 
   test('una ruta desconocida devuelve 404 en JSON', async () => {

@@ -9,15 +9,36 @@ if (fs.existsSync(appEnvPath)) {
   process.loadEnvFile(appEnvPath)
 }
 
+// Lee un secreto del archivo que monta Docker en /run/secrets.
+// Si el archivo no está (por ejemplo en los tests o en la CI), devuelve undefined.
+const safeRead = (filePath: string): string | undefined => {
+  try {
+    return fs.readFileSync(filePath, 'utf8').trim()
+  } catch {
+    return undefined
+  }
+}
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
   APP_NAME: z.string().regex(/^[a-z0-9-]+$/, 'solo minúsculas, números y guiones'),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).optional(),
+
+  // Base de datos. El nombre y el usuario, si no se indican, son el de la app.
+  DB_HOST: z.string().default('localhost'),
+  DB_PORT: z.coerce.number().int().positive().default(5432),
+  DB_NAME: z.string().optional(),
+  DB_USER: z.string().optional(),
+  DB_PASSWORD: z.string().min(1, 'falta la contraseña de la base (secrets/db_password.txt)'),
 })
 
 // Si falta algo o tiene un valor inválido, la app no arranca y dice qué es.
-const result = schema.safeParse(process.env)
+const result = schema.safeParse({
+  ...process.env,
+  // La contraseña es el único secreto: primero el archivo, si no la variable de entorno
+  DB_PASSWORD: safeRead('/run/secrets/db_password') ?? process.env.DB_PASSWORD,
+})
 if (!result.success) {
   throw new Error(`Configuración inválida:\n${z.prettifyError(result.error)}`)
 }
@@ -31,6 +52,13 @@ const config = {
   // Toda la app vive bajo /<APP_NAME>, igual en local y en la Pi
   BASE_PATH: `/${env.APP_NAME}`,
   LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'development' ? 'debug' : 'info'),
+
+  DB_HOST: env.DB_HOST,
+  DB_PORT: env.DB_PORT,
+  // Los tests usan siempre otra base (<nombre>_test), para no tocar nunca la de desarrollo
+  DB_NAME: (env.DB_NAME ?? env.APP_NAME) + (env.NODE_ENV === 'test' ? '_test' : ''),
+  DB_USER: env.DB_USER ?? env.APP_NAME,
+  DB_PASSWORD: env.DB_PASSWORD,
 }
 
 export default config
