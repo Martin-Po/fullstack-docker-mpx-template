@@ -1,0 +1,8 @@
+{
+  // El front tiene dos partes que corren en lugares distintos:
+  //   tsconfig.app.json   la app y sus tests, que corren en el navegador
+  //   tsconfig.node.json  vite.config.ts, que corre en Node
+  // Así, en el código de la app no se puede usar algo de Node (como process.env) por error.
+  "files": [],
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.node.json" }]
+}

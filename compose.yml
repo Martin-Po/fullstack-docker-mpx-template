@@ -3,6 +3,7 @@
 #
 #   Primera vez:  npm run setup   (genera los secretos en secrets/)
 #   Levantar:     npm run dev     (Ctrl+C para parar)
+#                 La app queda en http://localhost:5173/demo/ (el nombre sale de app.env)
 #   Tests:        npm test
 
 services:
@@ -28,8 +29,9 @@ services:
   dev:
     image: node:26-alpine
     working_dir: /app
-    # Instala las dependencias si cambió algo y arranca con recarga en caliente
-    command: sh -c "npm install --no-fund --no-audit && npm run dev -w server"
+    # Instala las dependencias si cambió algo y arranca el server y el front juntos,
+    # los dos con recarga en caliente. En los logs, cada línea dice de cuál es.
+    command: sh -c "npm install --no-fund --no-audit && npm run dev:container"
     environment:
       NODE_ENV: development
       DB_HOST: db
@@ -40,7 +42,8 @@ services:
     volumes:
       - .:/app
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:5173:5173" # El front (Vite), que manda /demo/api al server
+      - "127.0.0.1:3000:3000" # El server directo, para probar la API con curl o Postman
     depends_on:
       db:
         condition: service_healthy

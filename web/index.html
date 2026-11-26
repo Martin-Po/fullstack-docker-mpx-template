@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Demo</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!--
+      Antes de que cargue la app, aplica el modo de color elegido (claro, oscuro o el del
+      sistema), para que la página no se vea blanca un instante al recargar en modo oscuro.
+      Usa la misma clave que MUI guarda en el navegador y la misma clase (ver src/theme.ts).
+    -->
+    <script>
+      try {
+        const mode = localStorage.getItem('mui-mode') || 'system'
+        const dark =
+          mode === 'dark' ||
+          (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.add(dark ? 'dark' : 'light')
+      } catch {}
+    </script>
+    <style>
+      .light { color-scheme: light; }
+      .dark { color-scheme: dark; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
