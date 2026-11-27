@@ -8,9 +8,12 @@ import logger from './logger.ts'
 const requestLogger = (request: Request, response: Response, next: NextFunction) => {
   const start = Date.now()
   response.on('finish', () => {
-    logger.info('Petición', {
+    const path = request.originalUrl.split('?')[0]
+    // Docker consulta el health cada 30 segundos: si da bien, solo se ve en desarrollo
+    const healthOk = path === `${config.BASE_PATH}/api/health` && response.statusCode === 200
+    logger.log(healthOk ? 'debug' : 'info', 'Petición', {
       method: request.method,
-      path: request.originalUrl.split('?')[0],
+      path,
       status: response.statusCode,
       ms: Date.now() - start,
     })

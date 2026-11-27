@@ -34,6 +34,9 @@ const schema = z.object({
   DB_NAME: z.string().optional(),
   DB_USER: z.string().optional(),
   DB_PASSWORD: z.string().min(1, 'falta la contraseña de la base (secrets/db_password.txt)'),
+
+  // Carpeta del front compilado. Solo hace falta cambiarla en los tests.
+  WEB_DIST: z.string().optional(),
 })
 
 // Si falta algo o tiene un valor inválido, la app no arranca y dice qué es.
@@ -62,6 +65,9 @@ const config = {
   DB_NAME: (env.DB_NAME ?? env.APP_NAME) + (env.NODE_ENV === 'test' ? '_test' : ''),
   DB_USER: env.DB_USER ?? env.APP_NAME,
   DB_PASSWORD: env.DB_PASSWORD,
+
+  // El front compilado: web/dist, en la raíz del repo y de la imagen
+  WEB_DIST: path.resolve(env.WEB_DIST ?? path.join(import.meta.dirname, '../../../web/dist')),
 }
 
 export default config
