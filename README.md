@@ -1,86 +1,135 @@
-MPX Fullstack Docker Template 🚀
-Este es un Boilerplate de Arquitectura Profesional diseñado para acelerar el desarrollo de aplicaciones Full Stack robustas. El stack está optimizado para la productividad, portabilidad y escalabilidad, utilizando un entorno totalmente containerizado.
+# Template fullstack (MPX)
 
-🛠 Stack Tecnológico
-Frontend: React 18 + Vite + Material UI (MUI).
+Base para apps rápidas: Express, React y Postgres, en un solo contenedor por app.
+Cada app vive bajo su propia ruta (`/demo/`, `/otra-app/`...) y se publica sola al hacer push a `main`.
 
-Backend: Node.js + Express.
+## Qué trae
 
-Base de Datos: PostgreSQL 15.
+- **Server:** Node 26, Express 5 y TypeScript estricto. SQL escrito a mano con `pg`, migraciones en `.sql`, validación con zod y logs con winston.
+- **Front:** React 19, Vite 8, MUI 9 con modo claro, oscuro y del sistema, React Router y axios.
+- **Tests:** Vitest. Los del server corren contra un Postgres de prueba; los del front, con Testing Library.
+- **Calidad:** ESLint, chequeo de tipos y una CI en GitHub Actions.
+- **Producción:** una imagen de Docker para ARM64 (la Pi) y amd64, publicada en GHCR.
+- **Ejemplo:** el módulo `notas`, completo de punta a punta, para usar de molde o borrar.
 
-Testing: Jest + React Testing Library + JSDOM.
+## Qué necesitás en la PC
 
-Orquestación: Docker & Docker Compose.
+- **Docker Desktop.**
+- **Node, cualquier versión reciente:** solo para escribir `npm run ...`. Las dependencias, los tests y la app corren en un contenedor con Node 26.
 
-✨ Características Principales
-Arquitectura de Microservicios: Separación clara entre cliente, servidor y persistencia.
+## Arrancar
 
-Flujo de Desarrollo Optimizado: Configuración de Hot-Reload mediante polling en Vite, garantizando la sincronización en tiempo real de archivos entre hosts Windows (NTFS) y contenedores Linux.
+```bash
+npm run setup     # la primera vez: genera los secretos locales en secrets/
+npm run dev       # levanta la base, el server y el front (Ctrl+C para parar)
+```
 
-Dockerización Avanzada:
+- **Dirección:** la app queda en http://localhost:5173/demo/.
+- **La primera vez** tarda más, porque instala las dependencias.
+- **Datos de ejemplo:** `npm run db:seed` carga unas notas.
+- **Recarga en caliente:** al guardar un archivo, el front se actualiza al instante y el server se reinicia solo.
 
-Multi-stage Builds: Imágenes de producción livianas optimizadas.
+## Comandos
 
-Docker Secrets: Gestión segura de credenciales de base de datos y tokens (sin exponerlos en el código fuente).
+Todos corren en Docker.
 
-Autenticación Base: Estructura de Login, protección de rutas y manejo de estado global (AuthContext) ya implementados.
+| Comando | Qué hace |
+| --- | --- |
+| `npm run setup` | Genera los secretos locales que falten. Con `npm run setup -- --rotar`, les da valores nuevos a todos. |
+| `npm run dev` | Levanta todo en desarrollo, con recarga en caliente. |
+| `npm run lint` | ESLint en todo el proyecto. Falla también con avisos. |
+| `npm run typecheck` | Chequea los tipos del server y del front. |
+| `npm test` | Corre los tests del server, contra la base `app_test`, y los del front. |
+| `npm run prod` | Arma la imagen de producción y la levanta en http://localhost:3001/demo/. |
+| `npm run db:seed` | Carga datos de ejemplo, solo si la tabla está vacía. |
+| `npm run db:prune` | Borra todas las tablas y los datos de la base local. Al reiniciar, la app vuelve a migrar. |
 
-UI Moderna y Accesible: Implementación de Material UI con sistema de alertas globales, diseño responsive y validación de accesibilidad (A11y).
+## Cómo está organizado
 
-Suite de Pruebas Integrada: Entorno de testing configurado con soporte para componentes de MUI, simulación asíncrona de eventos de usuario (user-event) y mocks de red.
+```
+app.env               el nombre de la app: el único lugar donde va
+compose.yml           solo para la PC: la base, el entorno de desarrollo y la prueba de producción
+Dockerfile            la imagen de producción
+scripts/setup.mjs     genera los secretos locales
 
-🚀 Inicio Rápido
-Requisitos previos
-Docker Desktop instalado y en ejecución.
+server/
+  src/index.ts        arranque: espera la base, migra y recién ahí atiende pedidos
+  src/app.ts          Express: rutas, front compilado y manejo de errores
+  src/controllers/    las rutas de cada recurso
+  src/models/         el SQL de cada recurso
+  src/utils/          configuración, base, logger, middleware y migrador
+  migrations/         archivos .sql numerados
+  scripts/            seed y prune
+  tests/
 
-Node.js (opcional, solo si deseas ejecutar scripts locales fuera de Docker).
+web/
+  index.html          el título de la pestaña
+  public/             el favicon
+  src/main.tsx        tema, avisos y router
+  src/App.tsx         las páginas de la app
+  src/theme.ts        colores, fuente y modo oscuro
+  src/components/     pantallas y piezas de la interfaz
+  src/services/       las llamadas a la API, con axios
+  src/context/        el aviso global (useAlert)
+  src/tests/
+```
 
-1. Clonar e Instalar
-Bash
-git clone https://github.com/Martin-Po/fullstack-docker-mpx-template.git
-cd fullstack-docker-mpx-template
-2. Variables de Entorno
-Renombra el archivo .env.example a .env en la raíz del proyecto (y en las carpetas respectivas si aplica) y ajusta tus credenciales locales:
+## Crear una app desde el template
 
-Code snippet
-# Ejemplo de .env
-DB_USER=admin
-DB_PASSWORD=secretpassword
-DB_NAME=mpx_database
-JWT_SECRET=tu_secreto_super_seguro
-3. Levantar los Contenedores
-Ejecuta el siguiente comando en la raíz del proyecto para construir y levantar toda la infraestructura:
+1. **Repo:** generá un repo nuevo desde este en GitHub, con *Use this template*, y clonalo.
+2. **Nombre:** cambialo en `app.env`, solo con minúsculas, números y guiones. De ahí salen la ruta de la app (`/<nombre>/`), la de la API (`/<nombre>/api/`) y el nombre de la base en producción.
+3. **Nombre visible:** el título de la pestaña va en `web/index.html` y el de la barra, en `web/src/components/structures/HomeStructure.tsx`. El ícono es `web/public/favicon.svg`.
+4. **Colores:** van en `web/src/theme.ts`. Alcanza con el `main` de cada color, para el modo claro y para el oscuro. En los componentes, usá siempre los colores del tema (`color="primary"`, `sx={{ color: 'text.secondary' }}`) y nunca un hex: así el modo oscuro anda solo.
+5. **El ejemplo `notas`:** sacalo o usalo de base, como se explica abajo.
+6. **Probar:** `npm run setup` y `npm run dev`.
+7. **Publicar:** la plataforma de la Pi, que vive en otro repo, crea la base, los secretos, la ruta y el contenedor de la app. Desde ahí, cada push a `main` se publica solo.
 
-Bash
-docker-compose up --build
-4. Acceder a la Aplicación
-Una vez que los contenedores estén corriendo, podrás acceder a los servicios en los siguientes puertos:
+## Sacar el ejemplo `notas`
 
-Frontend (React/Vite): http://localhost:5173
+En el server:
 
-Backend (API Express): http://localhost:3000
+- **La migración:** `server/migrations/001_notas.sql` se borra antes del primer deploy. Si la app ya se publicó, no la borres: agregá una migración nueva con `DROP TABLE notas;`.
+- **El código:** borrá `server/src/models/notas.ts` y `server/src/controllers/notas.ts`, y en `server/src/app.ts` sacá el import de `notasRouter` y su `app.use`.
+- **El test:** `server/tests/notas_api.test.ts`.
+- **El seed:** en `server/scripts/seed.ts`, cambiá los ejemplos por los de tu app. Si no lo vas a usar, borralo junto con el script `db:seed` de `server/package.json` y del `package.json` de la raíz.
 
-Base de Datos (PostgreSQL): localhost:5432
+En el front:
 
+- **Los archivos:** `web/src/components/Notas.tsx`, `web/src/components/NotaForm.tsx`, `web/src/services/notas.ts` y `web/src/tests/Notas.test.tsx`.
+- **La página principal:** en `web/src/App.tsx`, la ruta `/` muestra `<Notas />`. Cambiala por tu página.
 
-🧪 Ejecutar las Pruebas (Testing)
-El frontend incluye una configuración robusta de Jest para validar la lógica y renderizado de los componentes (especialmente Material UI). Para correr la suite de pruebas:
+Después, `npm run lint`, `npm run typecheck` y `npm test` muestran si quedó algo colgado.
 
-Si tienes Node instalado localmente:
+## Base de datos
 
-Bash
-cd frontend
-npm install
-npm test
-Si prefieres correrlas dentro del contenedor Docker:
+- **Cambios en la base:** agregá un archivo en `server/migrations` con el número siguiente, por ejemplo `002_agregar_categoria.sql`. Al arrancar, la app aplica las que falten, cada una entera o nada.
+- **Una migración ya aplicada no se edita:** para cambiar algo, se agrega otra.
+- **El SQL de cada recurso** va en `server/src/models/`, siempre con parámetros (`$1`, `$2`...) y nunca armando el texto con los datos.
+- **Para conectarte con un cliente como DBeaver** mientras corre `npm run dev`: `localhost:5432`, con usuario y base `app`. La contraseña está en `secrets/db_password.txt`.
+- **Los tests** usan siempre la base `app_test`, nunca la de desarrollo.
 
-Bash
-docker exec -it <nombre_del_contenedor_client> npm test
-🛑 Comandos Útiles de Docker
-Levantar los servicios en segundo plano: docker-compose up -d
+## Secretos
 
-Bajar los servicios y eliminar la red: docker-compose down
+- **Dónde están:** son archivos en `secrets/`, que git ignora, y los genera `npm run setup`. Hoy hay uno solo: `db_password`.
+- **Cómo los lee la app:** de `/run/secrets/<nombre>`, donde los monta Docker. Si el archivo no está, los toma de la variable de entorno; así corren los tests en la CI.
+- **Para agregar uno:** sumalo a la lista `SECRETS` de `scripts/setup.mjs`, a `secrets:` en `compose.yml` y a `server/src/utils/config.ts`.
+- **Nunca van en el código ni en `app.env`.**
 
-Bajar los servicios eliminando también los volúmenes (borra los datos de la DB): docker-compose down -v
+## Producción
 
-Ver los logs del frontend o backend: docker-compose logs -f client o docker-compose logs -f server
+- **La imagen:** el server sirve la API en `/<nombre>/api/` y el front compilado en `/<nombre>/`. Corre sin root y Docker chequea `/<nombre>/api/health` cada 30 segundos.
+- **La CI** (`.github/workflows/ci.yml`):
+  - En cada push y pull request, corre lint, tipos y tests.
+  - En un push a `main`, además arma la imagen y la publica en GHCR como `ghcr.io/<usuario>/<repo>`, con dos etiquetas: `latest` y `sha-<commit>`.
+- **En la Pi:** Watchtower ve el `latest` nuevo y actualiza el contenedor. Para volver a una versión anterior, se usa la etiqueta del commit.
+- **Antes de pushear un cambio grande,** `npm run prod` levanta en la PC la misma imagen que va a correr en la Pi, contra la base de desarrollo.
+
+## Para tener en cuenta
+
+- **No corras `npm install` en Windows.** Las dependencias se instalan en el contenedor, que es Linux, y mezclarlas rompe el proyecto. Para agregar una, por ejemplo al front:
+  `docker compose run --rm --no-deps dev npm install <paquete> -w web`
+- **`npm test` usa las dependencias que instala `npm run dev`:** la primera vez, levantá `npm run dev` antes.
+- **En desarrollo, si la página carga antes de que arranque el server,** Vite muestra un `ECONNREFUSED` en el log. Se arregla recargando.
+- **Si cambiás `app.env`,** reiniciá `npm run dev`.
+- **En Windows, `npm run lint` tarda unos 45 segundos,** por la carpeta compartida con Docker. En la CI tarda unos 5.
+- **El `typescript` de la raíz es TypeScript 6, a propósito.** typescript-eslint todavía no funciona con TypeScript 7, así que la raíz instala la 6 con el alias que recomienda el equipo de TypeScript, y la usa solo ESLint. El server y el front compilan con la 7.

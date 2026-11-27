@@ -5,6 +5,7 @@
 #   Levantar:     npm run dev     (Ctrl+C para parar)
 #                 La app queda en http://localhost:5173/demo/ (el nombre sale de app.env)
 #   Tests:        npm test
+#   Producción:   npm run prod    (la imagen de producción, en http://localhost:3001/demo/)
 
 services:
   db:
@@ -44,6 +45,23 @@ services:
     ports:
       - "127.0.0.1:5173:5173" # El front (Vite), que manda /demo/api al server
       - "127.0.0.1:3000:3000" # El server directo, para probar la API con curl o Postman
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # La imagen de producción (el Dockerfile), para probarla en la PC antes de pushear.
+  # No arranca con npm run dev: solo con npm run prod.
+  prod:
+    profiles: [prod]
+    build: .
+    environment:
+      DB_HOST: db
+      DB_NAME: app
+      DB_USER: app
+    secrets:
+      - db_password
+    ports:
+      - "127.0.0.1:3001:3000"
     depends_on:
       db:
         condition: service_healthy
