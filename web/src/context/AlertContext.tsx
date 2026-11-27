@@ -77,6 +77,9 @@ export const AlertProvider = ({ children }: { children: ReactNode }) => {
   )
 }
 
+// El hook va junto al provider para tener todo el aviso en un archivo. ESLint lo marca
+// porque, si cambia este archivo, Vite recarga la página entera en vez de solo el componente.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAlert = () => {
   const context = useContext(AlertContext)
   if (!context) {

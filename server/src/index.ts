@@ -36,10 +36,17 @@ const start = async () => {
       process.exit(1)
     }, 10000).unref()
 
-    server.close(async () => {
-      await pool.end()
-      logger.info('Cerrado')
-      process.exit(0)
+    server.close(() => {
+      pool
+        .end()
+        .then(() => {
+          logger.info('Cerrado')
+          process.exit(0)
+        })
+        .catch((error: unknown) => {
+          logger.error('Error al cerrar la base', { error: error instanceof Error ? error.message : String(error) })
+          process.exit(1)
+        })
     })
   }
 

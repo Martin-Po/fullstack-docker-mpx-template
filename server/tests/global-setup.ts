@@ -19,7 +19,9 @@ export default async function setup() {
     await client.connect()
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    throw new Error(`Los tests necesitan el Postgres de desarrollo (${config.DB_HOST}:${config.DB_PORT}): ${message}`)
+    throw new Error(`Los tests necesitan el Postgres de desarrollo (${config.DB_HOST}:${config.DB_PORT}): ${message}`, {
+      cause: error,
+    })
   }
 
   const exists = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [config.DB_NAME])

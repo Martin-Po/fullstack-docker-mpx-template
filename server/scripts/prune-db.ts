@@ -25,4 +25,4 @@ async function pruneDatabase() {
   }
 }
 
-pruneDatabase()
+await pruneDatabase()

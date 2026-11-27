@@ -1,0 +1,106 @@
+# CI: en cada push y pull request revisa el código (lint, tipos y tests).
+# En un push a main, si todo pasa, arma la imagen y la publica en GHCR.
+# En la Pi, Watchtower ve la imagen nueva y actualiza el contenedor.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Si llega un push nuevo a la misma rama, cancela la ejecución anterior. Así una
+# imagen vieja que tardó más nunca pisa a una más nueva.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, tipos y tests
+    runs-on: ubuntu-latest
+
+    # Un Postgres solo para los tests, con la misma versión que en la Pi.
+    # La contraseña no es un secreto: esta base se borra al terminar.
+    services:
+      db:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: solo-para-la-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+
+    env:
+      DB_HOST: localhost
+      DB_NAME: app
+      DB_USER: app
+      DB_PASSWORD: solo-para-la-ci
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci --no-fund --no-audit
+
+      - name: Lint
+        run: npx eslint . --max-warnings 0
+
+      - name: Tipos
+        run: npm run typecheck --workspaces
+
+      - name: Tests
+        run: npm test --workspaces
+
+  image:
+    name: Imagen para la Pi
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # Para publicar en GHCR con el token de esta ejecución
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Dos etiquetas: latest (la que sigue Watchtower) y la del commit,
+      # para poder volver a una versión anterior
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha
+
+      # ARM64 para la Pi y amd64 para probarla en cualquier PC. Docker guarda en la
+      # caché de GitHub lo que no cambió, como las dependencias instaladas.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64,linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
