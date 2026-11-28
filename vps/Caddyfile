@@ -1,0 +1,11 @@
+# El dominio y el nombre de la app salen del .env, a través de vps/compose.yml.
+# Con un dominio real, Caddy saca el certificado HTTPS solo y lo renueva.
+
+{$DOMINIO} {
+	encode zstd gzip
+
+	# La app vive en /<nombre>/: la raíz del dominio lleva ahí
+	redir / /{$APP_NAME}/
+
+	reverse_proxy app:3000
+}

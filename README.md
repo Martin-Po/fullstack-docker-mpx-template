@@ -9,7 +9,7 @@ Cada app vive bajo su propia ruta (`/demo/`, `/otra-app/`...) y se publica sola 
 - **Front:** React 19, Vite 8, MUI 9 con modo claro, oscuro y del sistema, React Router y axios.
 - **Tests:** Vitest. Los del server corren contra un Postgres de prueba; los del front, con Testing Library.
 - **Calidad:** ESLint, chequeo de tipos y una CI en GitHub Actions.
-- **Producción:** una imagen de Docker para ARM64 (la Pi) y amd64, publicada en GHCR.
+- **Producción:** una imagen de Docker para ARM64 (la Pi) y amd64, publicada en GHCR. Si una app crece, `vps/` la lleva a un VPS propio.
 - **Ejemplo:** el módulo `notas`, completo de punta a punta, para usar de molde o borrar.
 
 ## Qué necesitás en la PC
@@ -51,6 +51,7 @@ app.env               el nombre de la app: el único lugar donde va
 compose.yml           solo para la PC: la base, el entorno de desarrollo y la prueba de producción
 Dockerfile            la imagen de producción
 scripts/setup.mjs     genera los secretos locales
+vps/                  para correr la app sola en un VPS, fuera de la Pi
 
 server/
   src/index.ts        arranque: espera la base, migra y recién ahí atiende pedidos
@@ -123,6 +124,46 @@ Después, `npm run lint`, `npm run typecheck` y `npm test` muestran si quedó al
   - En un push a `main`, además arma la imagen y la publica en GHCR como `ghcr.io/<usuario>/<repo>`, con dos etiquetas: `latest` y `sha-<commit>`.
 - **En la Pi:** Watchtower ve el `latest` nuevo y actualiza el contenedor. Para volver a una versión anterior, se usa la etiqueta del commit.
 - **Antes de pushear un cambio grande,** `npm run prod` levanta en la PC la misma imagen que va a correr en la Pi, contra la base de desarrollo.
+
+## Llevar la app a un VPS
+
+Si una app crece y la querés sacar de la Pi, la carpeta `vps/` la corre sola en un VPS. Usa la misma imagen que publica la CI, así que no hay que cambiar código. Levanta tres contenedores:
+
+- **La base:** Postgres 15, la misma versión que en la Pi.
+- **La app.**
+- **Caddy:** saca y renueva el certificado HTTPS, comprime las respuestas y lleva la raíz del dominio a `/<nombre>/`.
+
+Hace falta un VPS con Docker, con los puertos 80 y 443 abiertos, y un dominio o subdominio que apunte a su IP.
+
+1. **Archivos:** copiá la carpeta `vps/` al VPS, por ejemplo con `scp -r vps usuario@servidor:~/mi-app`. Los pasos que siguen van dentro de esa carpeta.
+2. **Valores:** `cp .env.example .env` y completá el dominio, el nombre de la app (el mismo de `app.env`) y la imagen.
+3. **La contraseña de la base:**
+   ```bash
+   mkdir -m 700 secrets
+   openssl rand -hex 32 > secrets/db_password.txt
+   ```
+   La carpeta queda cerrada para los demás usuarios, pero el archivo no puede ser 600: la app corre con su propio usuario dentro del contenedor y no lo podría leer.
+4. **La imagen:** si el paquete de GHCR es privado, `docker login ghcr.io` con un token *classic* de `read:packages`.
+5. **Levantar:** `docker compose up -d`. La app queda en `https://<dominio>/<nombre>/` y arranca sola si el VPS se reinicia.
+
+**Si traés los datos de la Pi,** el paso 5 cambia. El restore tiene que ir antes de que la app arranque por primera vez; si no, la app crea las tablas vacías y el restore choca con ellas.
+
+```bash
+# En la Pi: el dump de la base de la app (el contenedor de Postgres es el del repo infra)
+docker exec <contenedor-de-postgres> pg_dump -U <nombre> -Fc --no-owner --no-privileges <nombre> > app.dump
+# Copialo al VPS, a la carpeta de la app, y ahí:
+docker compose up -d --wait db
+docker compose exec -T db pg_restore -U <nombre> -d <nombre> --no-owner --no-privileges < app.dump
+docker compose up -d
+```
+
+La app ve que las migraciones ya están aplicadas y sigue como estaba.
+
+**Después:**
+
+- **Actualizar:** `docker compose pull app && docker compose up -d`. Si querés que se actualice sola con cada push a `main`, como en la Pi, se puede sumar Watchtower.
+- **Backup de la base:** `docker compose exec -T db pg_dump -U <nombre> -Fc <nombre> > backup.dump`. Guardalo fuera del VPS.
+- **Logs:** `docker compose logs -f app`. Docker los rota solo, así que no llenan el disco.
 
 ## Para tener en cuenta
 

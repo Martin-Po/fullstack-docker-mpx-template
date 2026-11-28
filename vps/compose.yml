@@ -1,0 +1,75 @@
+# Para correr esta app sola en un VPS, fuera de la Pi: la base, la app y Caddy,
+# que saca el certificado HTTPS solo. Los pasos están en el README, en
+# "Llevar la app a un VPS".
+#
+#   Levantar:    docker compose up -d
+#   Actualizar:  docker compose pull app && docker compose up -d
+#   Logs:        docker compose logs -f app
+#
+# Los valores (dominio, nombre e imagen) van en .env, al lado de este archivo.
+
+services:
+  db:
+    image: postgres:15-alpine # La misma versión que en la Pi, para pasar los datos sin problemas
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${APP_NAME}
+      POSTGRES_DB: ${APP_NAME}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${APP_NAME} -d ${APP_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging:
+      driver: local # Rota los logs solo, para que no llenen el disco
+
+  app:
+    image: ${IMAGEN}
+    restart: unless-stopped
+    # El nombre de la app ya viene en la imagen: acá solo va dónde está la base
+    environment:
+      DB_HOST: db
+      DB_NAME: ${APP_NAME}
+      DB_USER: ${APP_NAME}
+    secrets:
+      - db_password
+    depends_on:
+      db:
+        condition: service_healthy
+    logging:
+      driver: local
+
+  # Recibe todo lo que llega al VPS, lo pasa a HTTPS y se lo manda a la app.
+  # Comprime las respuestas, que el server de la app no comprime.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMINIO: ${DOMINIO}
+      APP_NAME: ${APP_NAME}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # Los certificados: si se pierden, Caddy los vuelve a pedir
+      - caddy_config:/config
+    depends_on:
+      - app
+    logging:
+      driver: local
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
+
+volumes:
+  db_data:
+  caddy_data:
+  caddy_config:
