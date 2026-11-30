@@ -1,6 +1,6 @@
 # Imagen de la app: un solo contenedor con la API y el front compilado.
-# La arma la CI para la Pi (ARM64). Para probarla en la PC:
-#   docker build -t demo .
+# La arma la Pi (o el VPS) desde el repo, cada vez que cambia la rama deploy.
+# Para probarla en la PC: npm run prod
 
 # Las dos primeras etapas corren en la arquitectura de la máquina que arma la imagen,
 # aunque la imagen sea para otra. Lo que producen es solo JavaScript y sirve igual

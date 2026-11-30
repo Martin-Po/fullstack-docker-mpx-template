@@ -1,5 +1,5 @@
-# Solo para desarrollo en tu PC. En la Pi la app corre con la imagen que arma
-# la CI y con un compose propio que genera nueva-app en el repo infra.
+# Solo para desarrollo en tu PC. En la Pi la imagen se arma allá, desde la rama
+# deploy, con el compose de las apps del repo infra.
 #
 #   Primera vez:  npm run setup   (genera los secretos en secrets/)
 #   Levantar:     npm run dev     (Ctrl+C para parar)

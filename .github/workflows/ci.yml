@@ -1,6 +1,6 @@
 # CI: en cada push y pull request revisa el código (lint, tipos y tests).
-# En un push a main, si todo pasa, arma la imagen y la publica en GHCR.
-# En la Pi, Watchtower ve la imagen nueva y actualiza el contenedor.
+# En un push a main, si todo pasa, mueve la rama deploy a ese commit.
+# La Pi se fija cada 2 minutos si deploy cambió y, si cambió, arma la imagen y la publica.
 
 name: CI
 
@@ -9,7 +9,7 @@ on:
   pull_request:
 
 # Si llega un push nuevo a la misma rama, cancela la ejecución anterior. Así una
-# imagen vieja que tardó más nunca pisa a una más nueva.
+# versión vieja que tardó más nunca pisa a una más nueva.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -63,44 +63,19 @@ jobs:
       - name: Tests
         run: npm test --workspaces
 
-  image:
-    name: Imagen para la Pi
+  deploy:
+    name: Publicar (rama deploy)
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      packages: write # Para publicar en GHCR con el token de esta ejecución
+      contents: write # Para mover la rama deploy, con el token de esta ejecución (solo este repo)
 
     steps:
       - uses: actions/checkout@v7
 
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Dos etiquetas: latest (la que sigue Watchtower) y la del commit,
-      # para poder volver a una versión anterior
-      - id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=raw,value=latest
-            type=sha
-
-      # ARM64 para la Pi y amd64 para probarla en cualquier PC. Docker guarda en la
-      # caché de GitHub lo que no cambió, como las dependencias instaladas.
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/arm64,linux/amd64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      # deploy apunta siempre a la última versión de main que pasó los tests: es la que
+      # sigue la Pi. --force porque deploy no tiene historia propia, solo marca un commit.
+      # Un push hecho con este token no vuelve a disparar la CI.
+      - name: Mover deploy a este commit
+        run: git push --force origin HEAD:refs/heads/deploy

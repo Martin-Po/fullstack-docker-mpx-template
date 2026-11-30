@@ -9,7 +9,7 @@ Cada app vive bajo su propia ruta (`/demo/`, `/otra-app/`...) y se publica sola 
 - **Front:** React 19, Vite 8, MUI 9 con modo claro, oscuro y del sistema, React Router y axios.
 - **Tests:** Vitest. Los del server corren contra un Postgres de prueba; los del front, con Testing Library.
 - **Calidad:** ESLint, chequeo de tipos y una CI en GitHub Actions.
-- **Producción:** una imagen de Docker para ARM64 (la Pi) y amd64, publicada en GHCR. Si una app crece, `vps/` la lleva a un VPS propio.
+- **Producción:** cada push a `main` que pasa los tests se publica solo en la Pi, que arma la imagen allá mismo. Si una app crece, `vps/` la lleva a un VPS propio.
 - **Ejemplo:** el módulo `notas`, completo de punta a punta, para usar de molde o borrar.
 
 ## Qué necesitás en la PC
@@ -83,7 +83,13 @@ web/
 4. **Colores:** van en `web/src/theme.ts`. Alcanza con el `main` de cada color, para el modo claro y para el oscuro. En los componentes, usá siempre los colores del tema (`color="primary"`, `sx={{ color: 'text.secondary' }}`) y nunca un hex: así el modo oscuro anda solo.
 5. **El ejemplo `notas`:** sacalo o usalo de base, como se explica abajo.
 6. **Probar:** `npm run setup` y `npm run dev`.
-7. **Publicar:** la plataforma de la Pi, que vive en otro repo, crea la base, los secretos, la ruta y el contenedor de la app. Desde ahí, cada push a `main` se publica solo.
+7. **Primer push a `main`:** si pasan los tests, la CI crea la rama `deploy`, que es la que publica la Pi.
+8. **Publicar en la Pi:** lo hace la plataforma de la Pi, que vive en el repo `infra`:
+   - Corré `~/infra/bin/nueva-app <nombre> <usuario/repo>`.
+   - La primera vez muestra una *deploy key*: pegala en el repo, en *Settings → Deploy keys*, sin *Allow write access*, y corré el mismo comando otra vez. La clave solo sirve para leer este repo.
+   - Crea la base, el secreto, la ruta y el contenedor. La app queda en `/<nombre>/`.
+
+   Desde ahí, cada push a `main` se publica solo.
 
 ## Sacar el ejemplo `notas`
 
@@ -121,8 +127,10 @@ Después, `npm run lint`, `npm run typecheck` y `npm test` muestran si quedó al
 - **La imagen:** el server sirve la API en `/<nombre>/api/` y el front compilado en `/<nombre>/`. Corre sin root y Docker chequea `/<nombre>/api/health` cada 30 segundos.
 - **La CI** (`.github/workflows/ci.yml`):
   - En cada push y pull request, corre lint, tipos y tests.
-  - En un push a `main`, además arma la imagen y la publica en GHCR como `ghcr.io/<usuario>/<repo>`, con dos etiquetas: `latest` y `sha-<commit>`.
-- **En la Pi:** Watchtower ve el `latest` nuevo y actualiza el contenedor. Para volver a una versión anterior, se usa la etiqueta del commit.
+  - En un push a `main`, si todo pasa, mueve la rama `deploy` a ese commit. `deploy` es siempre la última versión que pasó los tests: no la toques a mano.
+- **En la Pi:** cada 2 minutos se fija si `deploy` cambió. Si cambió, arma la imagen nueva mientras sigue corriendo la anterior y recién ahí reemplaza el contenedor. Unos minutos después del push, el cambio está en `/<nombre>/`.
+- **Si la versión nueva falla:** si no compila, la Pi sigue con la anterior; si no arranca, vuelve sola a la anterior. Ese commit no se reintenta: se arregla con otro push.
+- **Para volver a una versión anterior:** `git revert` del cambio en `main` y push.
 - **Antes de pushear un cambio grande,** `npm run prod` levanta en la PC la misma imagen que va a correr en la Pi, contra la base de desarrollo.
 
 ## Llevar la app a un VPS
