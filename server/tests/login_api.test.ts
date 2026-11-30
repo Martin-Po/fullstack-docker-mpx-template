@@ -1,10 +1,11 @@
 import type { Request, Response } from 'express'
-import { describe, test, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest'
+import { describe, test, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from 'vitest'
 import supertest from 'supertest'
 import { crearApp } from '../src/app.ts'
 import config from '../src/utils/config.ts'
 import { pool } from '../src/utils/db.ts'
 import middleware from '../src/utils/middleware.ts'
+import intentos, { MAX_FALLIDOS, BLOQUEO_MS } from '../src/utils/intentos.ts'
 import usuarios from '../src/models/usuarios.ts'
 import { hashPassword } from '../src/utils/password.ts'
 
@@ -17,8 +18,9 @@ beforeAll(async () => {
   hashAna = await hashPassword('clave-de-ana')
 })
 
-// Cada test arranca solo con ana, sin sesiones
+// Cada test arranca solo con ana, sin sesiones ni intentos fallidos
 beforeEach(async () => {
+  intentos.reiniciar()
   await pool.query('TRUNCATE usuarios RESTART IDENTITY CASCADE')
   await usuarios.create({ username: 'ana', nombre: 'Ana', apellido: 'Pérez', rol: 'admin', passwordHash: hashAna })
 })
@@ -108,6 +110,59 @@ describe('POST /login', () => {
 
     expect(rows[0].token_hash).toHaveLength(64)
     expect(rows[0].token_hash).not.toContain(token)
+  })
+})
+
+describe('límite de intentos', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const intentar = (username: string, password: string) =>
+    api.post(`${base}/login`).send({ username, password })
+
+  test('5 fallidos seguidos bloquean el login 15 minutos, aunque la contraseña sea correcta', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+
+    for (let i = 0; i < MAX_FALLIDOS; i++) {
+      await intentar('ana', 'otra-clave').expect(401)
+    }
+
+    const bloqueado = await intentar('ana', 'clave-de-ana').expect(429)
+    expect(bloqueado.body).toEqual({ error: 'too many attempts', retryAfter: BLOQUEO_MS / 1000 })
+    expect(bloqueado.get('Retry-After')).toBe(String(BLOQUEO_MS / 1000))
+    expect(bloqueado.get('Set-Cookie')).toBeUndefined()
+
+    // Pasan los 15 minutos
+    vi.setSystemTime(Date.now() + BLOQUEO_MS)
+    await intentar('ana', 'clave-de-ana').expect(200)
+  })
+
+  test('un usuario que no existe también se bloquea: el bloqueo no delata cuáles existen', async () => {
+    for (let i = 0; i < MAX_FALLIDOS; i++) {
+      await intentar('nadie', 'otra-clave').expect(401)
+    }
+    await intentar('nadie', 'otra-clave').expect(429)
+  })
+
+  test('un login bueno reinicia la cuenta', async () => {
+    for (let i = 0; i < MAX_FALLIDOS - 1; i++) {
+      await intentar('ana', 'otra-clave').expect(401)
+    }
+    await intentar('ana', 'clave-de-ana').expect(200)
+    for (let i = 0; i < MAX_FALLIDOS - 1; i++) {
+      await intentar('ana', 'otra-clave').expect(401)
+    }
+    await intentar('ana', 'clave-de-ana').expect(200)
+  })
+
+  test('el bloqueo de un usuario no afecta a otro', async () => {
+    await usuarios.create({ username: 'juan', nombre: 'Juan', apellido: '', rol: 'usuario', passwordHash: hashAna })
+    for (let i = 0; i < MAX_FALLIDOS; i++) {
+      await intentar('ana', 'otra-clave').expect(401)
+    }
+    await intentar('ana', 'clave-de-ana').expect(429)
+    await intentar('juan', 'clave-de-ana').expect(200)
   })
 })
 

@@ -5,6 +5,7 @@ import usuarios from '../models/usuarios.ts'
 import type { Usuario } from '../models/usuarios.ts'
 import sesiones from '../models/sesiones.ts'
 import cookie from '../utils/cookie.ts'
+import intentos from '../utils/intentos.ts'
 import logger from '../utils/logger.ts'
 import { hashPassword, verifyPassword } from '../utils/password.ts'
 
@@ -32,16 +33,28 @@ const hashFalso = hashPassword(crypto.randomUUID())
 loginRouter.post('/login', async (request, response) => {
   const { username, password } = loginSchema.parse(request.body)
 
+  // Bloqueado por demasiados intentos fallidos: ni se mira la contraseña
+  const espera = intentos.espera(username)
+  if (espera > 0) {
+    const segundos = Math.ceil(espera / 1000)
+    logger.warn('Login bloqueado por intentos fallidos', { username })
+    response.set('Retry-After', String(segundos))
+    response.status(429).json({ error: 'too many attempts', retryAfter: segundos })
+    return
+  }
+
   const usuario = await usuarios.getForLogin(username)
   const passwordOk = await verifyPassword(password, usuario?.password_hash ?? (await hashFalso))
 
   // El mismo mensaje para todo: no dice si el usuario existe
   if (!usuario || usuario.fecha_baja || !passwordOk) {
+    intentos.fallo(username)
     logger.warn('Login fallido', { username })
     response.status(401).json({ error: 'invalid username or password' })
     return
   }
 
+  intentos.exito(username)
   await sesiones.limpiarVencidas()
   const token = await sesiones.crear(usuario.id)
   cookie.poner(request, response, token)
