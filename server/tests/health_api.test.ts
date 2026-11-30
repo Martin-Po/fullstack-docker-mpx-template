@@ -1,10 +1,11 @@
 import { describe, test, expect, afterAll, vi } from 'vitest'
 import supertest from 'supertest'
-import app from '../src/app.ts'
+import { crearApp } from '../src/app.ts'
 import config from '../src/utils/config.ts'
 import { pool } from '../src/utils/db.ts'
 
-const api = supertest(app)
+// Sin login: con login, una ruta desconocida de la API da 401 sin sesión (ver login_api.test.ts)
+const api = supertest(crearApp({ login: false }))
 
 afterAll(async () => {
   await pool.end()

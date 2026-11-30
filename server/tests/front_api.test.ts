@@ -1,10 +1,11 @@
 import { describe, test, expect } from 'vitest'
 import supertest from 'supertest'
-import app from '../src/app.ts'
+import { crearApp } from '../src/app.ts'
 import config from '../src/utils/config.ts'
 
-// Usa el front de prueba de tests/fixtures/web (ver vitest.config.ts)
-const api = supertest(app)
+// Usa el front de prueba de tests/fixtures/web (ver vitest.config.ts).
+// Sin login: acá se prueba cómo se sirve el front. Con login, ver login_api.test.ts.
+const api = supertest(crearApp({ login: false }))
 const base = config.BASE_PATH
 
 describe('front compilado', () => {
