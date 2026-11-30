@@ -9,7 +9,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:seed": "node scripts/seed.ts",
-    "db:prune": "node scripts/prune-db.ts"
+    "db:prune": "node scripts/prune-db.ts",
+    "usuarios": "node src/usuarios-cli.ts"
   },
   "dependencies": {
     "express": "^5.3.0",
