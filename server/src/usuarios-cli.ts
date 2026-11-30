@@ -2,7 +2,8 @@
 // No hay registro abierto: las cuentas se crean acá.
 //
 //   En la PC:  npm run usuarios -- crear ana --nombre Ana --admin
-//   En la Pi:  docker exec -it app-<nombre> node server/dist/usuarios-cli.js listar
+//   En la Pi:  ~/infra/bin/usuarios-app <nombre> listar
+//              (atajo de: docker exec -it app-<nombre> node server/dist/usuarios-cli.js listar)
 //   En un VPS: docker compose exec app node server/dist/usuarios-cli.js listar
 //
 // Va en src/ (y no en scripts/, como el seed) para que quede en la imagen de producción.
@@ -26,7 +27,7 @@ La contraseña se pide por teclado, sin mostrarla.
 
 Ejemplos:
   En la PC:  npm run usuarios -- crear ana --nombre Ana --admin
-  En la Pi:  docker exec -it app-<nombre> node server/dist/usuarios-cli.js listar`
+  En la Pi:  ~/infra/bin/usuarios-app <nombre> listar`
 
 export type Comando =
   | { accion: 'ayuda' }
@@ -134,7 +135,7 @@ const preguntarOculto = (pregunta: string) =>
   new Promise<string>((resolve, reject) => {
     const { stdin, stdout } = process
     if (!stdin.isTTY) {
-      reject(new Error('la contraseña se pide por teclado: corré el comando en una terminal (en la Pi, con docker exec -it)'))
+      reject(new Error('la contraseña se pide por teclado: corré el comando en una terminal (desde la PC a la Pi, con ssh -t)'))
       return
     }
 

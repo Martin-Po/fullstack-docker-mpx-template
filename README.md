@@ -94,7 +94,7 @@ web/
    - Corré `~/infra/bin/nueva-app <nombre> <usuario/repo>`. Por defecto, desde afuera de casa Nginx pide su clave antes de llegar a la app; con `--publica`, no (ver [Login](#login), «En la Pi: la clave de Nginx»).
    - La primera vez muestra una *deploy key*: pegala en el repo, en *Settings → Deploy keys*, sin *Allow write access*, y corré el mismo comando otra vez. La clave solo sirve para leer este repo.
    - Crea la base, el secreto, la ruta y el contenedor. La app queda en `/<nombre>/`.
-   - Con login, creá los usuarios en la Pi: `docker exec -it app-<nombre> node server/dist/usuarios-cli.js crear <usuario> --nombre <nombre>`.
+   - Con login, creá tu usuario. Desde la PC: `ssh -t raspi infra/bin/usuarios-app <nombre> crear <usuario> --nombre <nombre> --admin`.
 
    Desde ahí, cada push a `main` se publica solo.
 
@@ -148,7 +148,7 @@ No hay registro abierto ni usuarios de fábrica: se crean con el comando de usua
 Dónde se corre:
 
 - **En la PC:** `npm run usuarios -- crear ana --nombre Ana --admin`, contra la base local.
-- **En la Pi:** `docker exec -it app-<nombre> node server/dist/usuarios-cli.js crear ana --nombre Ana --admin`.
+- **En la Pi:** `~/infra/bin/usuarios-app <nombre> crear ana --nombre Ana --admin`. Desde la PC, con `ssh -t` y sin `~`: `ssh -t raspi infra/bin/usuarios-app <nombre> …`. Es un atajo de `docker exec -it app-<nombre> node server/dist/usuarios-cli.js …`.
 - **En un VPS:** en la carpeta `vps/`, `docker compose exec app node server/dist/usuarios-cli.js crear ana --nombre Ana --admin`.
 
 El usuario se escribe siempre en minúscula: «Ana» y «ana» son el mismo. Lleva de 3 a 50 caracteres: letras sin acento, números, punto, guion o guion bajo.
@@ -194,6 +194,8 @@ En la Pi, Nginx puede pedir su propia clave, la del cartelito del navegador, ant
 | Para gente que no debe tener la clave compartida | `si` | no (`nueva-app --publica`) | Solo el login de la app |
 
 La clave de Nginx es una barrera muy buena: sin ella, desde internet no se llega a la app. Pero no tiene límite de intentos ni salir, y es una sola para todas las apps. Por eso, con login, lo más seguro es tener las dos, y dejar solo el login para las apps que tienen que usar personas de afuera.
+
+Para cambiarlo en una app que ya existe: `~/infra/bin/clave-nginx <nombre> si|no`. Sin `si` ni `no`, muestra cómo está.
 
 ## Producción
 
