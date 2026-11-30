@@ -1,9 +1,12 @@
 # A la imagen entra solo lo necesario para compilar la app.
 
-# Nunca: secretos ni git
-secrets
-.env
+# Nunca: secretos ni git, en ninguna carpeta (también los de vps/ en un VPS)
+**/secrets
+**/.env
 .git
+
+# Lo del VPS no hace falta para compilar
+vps
 
 # Se instala y se compila adentro de la imagen
 **/node_modules

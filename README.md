@@ -135,7 +135,7 @@ Después, `npm run lint`, `npm run typecheck` y `npm test` muestran si quedó al
 
 ## Llevar la app a un VPS
 
-Si una app crece y la querés sacar de la Pi, la carpeta `vps/` la corre sola en un VPS. Usa la misma imagen que publica la CI, así que no hay que cambiar código. Levanta tres contenedores:
+Si una app crece y la querés sacar de la Pi, la carpeta `vps/` la corre sola en un VPS. Como en la Pi, la imagen se arma en el VPS desde el repo, y la app se actualiza sola con cada push a `main`. No hay que cambiar código. Levanta tres contenedores:
 
 - **La base:** Postgres 15, la misma versión que en la Pi.
 - **La app.**
@@ -143,35 +143,50 @@ Si una app crece y la querés sacar de la Pi, la carpeta `vps/` la corre sola en
 
 Hace falta un VPS con Docker, con los puertos 80 y 443 abiertos, y un dominio o subdominio que apunte a su IP.
 
-1. **Archivos:** copiá la carpeta `vps/` al VPS, por ejemplo con `scp -r vps usuario@servidor:~/mi-app`. Los pasos que siguen van dentro de esa carpeta.
-2. **Valores:** `cp .env.example .env` y completá el dominio, el nombre de la app (el mismo de `app.env`) y la imagen.
-3. **La contraseña de la base:**
+1. **Acceso al repo:** en el VPS, una *deploy key* de solo lectura, igual que en la Pi:
+   ```bash
+   ssh-keygen -t ed25519 -N "" -f ~/.ssh/<nombre>_deploy
+   cat ~/.ssh/<nombre>_deploy.pub   # pegala en el repo: Settings → Deploy keys, sin "Allow write access"
+   ```
+2. **El código:** clonalo con esa clave. La clave queda guardada en el clon, así que las actualizaciones la usan solas.
+   ```bash
+   git clone -c core.sshCommand="ssh -i ~/.ssh/<nombre>_deploy -o IdentitiesOnly=yes" \
+     --branch deploy git@github.com:<usuario>/<repo>.git ~/<nombre>
+   cd ~/<nombre>/vps
+   ```
+   Los pasos que siguen van en esa carpeta.
+3. **Valores:** `cp .env.example .env` y completá el dominio y el nombre de la app (el mismo de `app.env`).
+4. **La contraseña de la base:**
    ```bash
    mkdir -m 700 secrets
    openssl rand -hex 32 > secrets/db_password.txt
    ```
    La carpeta queda cerrada para los demás usuarios, pero el archivo no puede ser 600: la app corre con su propio usuario dentro del contenedor y no lo podría leer.
-4. **La imagen:** si el paquete de GHCR es privado, `docker login ghcr.io` con un token *classic* de `read:packages`.
-5. **Levantar:** `docker compose up -d`. La app queda en `https://<dominio>/<nombre>/` y arranca sola si el VPS se reinicia.
+5. **Levantar:** `docker compose up -d`. La primera vez arma la imagen. La app queda en `https://<dominio>/<nombre>/` y arranca sola si el VPS se reinicia.
+6. **Actualización automática:** `crontab -e` y agregá esta línea:
+   ```
+   */2 * * * * $HOME/<nombre>/vps/actualizar.sh 2>&1 | logger -t <nombre>
+   ```
+   Cada 2 minutos, `actualizar.sh` se fija si `deploy` cambió. Si cambió, arma la imagen nueva y reemplaza el contenedor. Si la versión nueva falla, sigue o vuelve con la anterior, igual que en la Pi.
 
 **Si traés los datos de la Pi,** el paso 5 cambia. El restore tiene que ir antes de que la app arranque por primera vez; si no, la app crea las tablas vacías y el restore choca con ellas.
 
 ```bash
-# En la Pi: el dump de la base de la app (el contenedor de Postgres es el del repo infra)
-docker exec <contenedor-de-postgres> pg_dump -U <nombre> -Fc --no-owner --no-privileges <nombre> > app.dump
-# Copialo al VPS, a la carpeta de la app, y ahí:
+# En la Pi: el dump de la base de la app
+docker exec global-postgres pg_dump -U <nombre> -Fc --no-owner --no-privileges <nombre> > app.dump
+# Copialo al VPS, a la carpeta vps/ de la app, y ahí:
 docker compose up -d --wait db
 docker compose exec -T db pg_restore -U <nombre> -d <nombre> --no-owner --no-privileges < app.dump
 docker compose up -d
 ```
 
-La app ve que las migraciones ya están aplicadas y sigue como estaba.
+La app ve que las migraciones ya están aplicadas y sigue como estaba. Después, en la Pi, `borrar-app <nombre>`.
 
 **Después:**
 
-- **Actualizar:** `docker compose pull app && docker compose up -d`. Si querés que se actualice sola con cada push a `main`, como en la Pi, se puede sumar Watchtower.
+- **Qué hizo la actualización:** `journalctl -t <nombre>`. Para actualizar sin esperar a cron: `./actualizar.sh`.
 - **Backup de la base:** `docker compose exec -T db pg_dump -U <nombre> -Fc <nombre> > backup.dump`. Guardalo fuera del VPS.
-- **Logs:** `docker compose logs -f app`. Docker los rota solo, así que no llenan el disco.
+- **Logs de la app:** `docker compose logs -f app`. Docker los rota solo, así que no llenan el disco.
 
 ## Para tener en cuenta
 

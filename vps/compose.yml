@@ -1,12 +1,14 @@
 # Para correr esta app sola en un VPS, fuera de la Pi: la base, la app y Caddy,
-# que saca el certificado HTTPS solo. Los pasos están en el README, en
-# "Llevar la app a un VPS".
+# que saca el certificado HTTPS solo. La imagen se arma en el VPS, desde el repo
+# clonado. Los pasos están en el README, en "Llevar la app a un VPS".
 #
-#   Levantar:    docker compose up -d
-#   Actualizar:  docker compose pull app && docker compose up -d
+#   Levantar:    docker compose up -d       (la primera vez arma la imagen)
+#   Actualizar:  ./actualizar.sh            (lo corre cron solo, cada 2 minutos)
 #   Logs:        docker compose logs -f app
 #
-# Los valores (dominio, nombre e imagen) van en .env, al lado de este archivo.
+# Los valores (dominio y nombre) van en .env, al lado de este archivo.
+
+name: ${APP_NAME}
 
 services:
   db:
@@ -29,7 +31,8 @@ services:
       driver: local # Rota los logs solo, para que no llenen el disco
 
   app:
-    image: ${IMAGEN}
+    build: .. # El repo: vps/ está adentro
+    image: ${APP_NAME}
     restart: unless-stopped
     # El nombre de la app ya viene en la imagen: acá solo va dónde está la base
     environment:
