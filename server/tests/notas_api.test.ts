@@ -1,10 +1,11 @@
 import { describe, test, expect, beforeEach, afterAll } from 'vitest'
 import supertest from 'supertest'
-import app from '../src/app.ts'
+import { crearApp } from '../src/app.ts'
 import config from '../src/utils/config.ts'
 import { pool } from '../src/utils/db.ts'
 
-const api = supertest(app)
+// Acá se prueban las notas en sí, sin login. Con login, ver login_api.test.ts.
+const api = supertest(crearApp({ login: false }))
 const url = `${config.BASE_PATH}/api/notas`
 
 // Cada test arranca con la tabla vacía

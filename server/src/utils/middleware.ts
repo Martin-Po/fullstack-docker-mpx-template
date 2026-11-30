@@ -1,7 +1,18 @@
 import type { Request, Response, NextFunction } from 'express'
 import { z } from 'zod'
 import config from './config.ts'
+import cookie from './cookie.ts'
 import logger from './logger.ts'
+import sesiones from '../models/sesiones.ts'
+import type { Usuario } from '../models/usuarios.ts'
+
+// Lo que agrega sesionExtractor a cada pedido con una sesión vigente
+declare module 'express-serve-static-core' {
+  interface Request {
+    usuario?: Usuario
+    sesionToken?: string
+  }
+}
 
 // Registra cada petición cuando termina, con su estado y cuánto tardó.
 // No registra el body ni los headers: pueden traer contraseñas o tokens.
@@ -18,6 +29,44 @@ const requestLogger = (request: Request, response: Response, next: NextFunction)
       ms: Date.now() - start,
     })
   })
+  next()
+}
+
+// Si el pedido trae la cookie de una sesión vigente, deja el usuario en request.usuario.
+// No rechaza nada: de eso se encarga requerirSesion.
+const sesionExtractor = async (request: Request, response: Response, next: NextFunction) => {
+  const token = cookie.leer(request)
+  if (token) {
+    const sesion = await sesiones.usar(token)
+    if (sesion) {
+      request.usuario = sesion.usuario
+      request.sesionToken = token
+      if (sesion.renovada) {
+        cookie.poner(request, response, token)
+      }
+    } else {
+      // Vencida, cerrada o de un usuario dado de baja: que el navegador deje de mandarla
+      cookie.borrar(request, response)
+    }
+  }
+  next()
+}
+
+// Corta el pedido con 401 si no hay sesión. Todo lo que se monta después queda protegido.
+const requerirSesion = (request: Request, response: Response, next: NextFunction) => {
+  if (!request.usuario) {
+    response.status(401).json({ error: 'login required' })
+    return
+  }
+  next()
+}
+
+// Para las rutas que solo puede usar un admin: router.delete('/:id', middleware.soloAdmin, ...)
+const soloAdmin = (request: Request, response: Response, next: NextFunction) => {
+  if (request.usuario?.rol !== 'admin') {
+    response.status(403).json({ error: 'admin only' })
+    return
+  }
   next()
 }
 
@@ -69,6 +118,9 @@ const errorHandler = (error: unknown, request: Request, response: Response, _nex
 
 export default {
   requestLogger,
+  sesionExtractor,
+  requerirSesion,
+  soloAdmin,
   unknownEndpoint,
   errorHandler,
 }

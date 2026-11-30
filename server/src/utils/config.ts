@@ -27,6 +27,8 @@ const schema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   APP_NAME: z.string().regex(/^[a-z0-9-]+$/, 'solo minúsculas, números y guiones'),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).optional(),
+  // Login propio de la app: usuarios, sesión y pantalla para entrar
+  LOGIN: z.enum(['si', 'no']).default('si'),
 
   // Base de datos. El nombre y el usuario, si no se indican, son el de la app.
   DB_HOST: z.string().default('localhost'),
@@ -58,6 +60,7 @@ const config = {
   // Toda la app vive bajo /<APP_NAME>, igual en local y en la Pi
   BASE_PATH: `/${env.APP_NAME}`,
   LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'development' ? 'debug' : 'info'),
+  LOGIN: env.LOGIN === 'si',
 
   DB_HOST: env.DB_HOST,
   DB_PORT: env.DB_PORT,

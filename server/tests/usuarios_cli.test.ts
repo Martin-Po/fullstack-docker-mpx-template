@@ -3,6 +3,8 @@ import { parseComando, ejecutar, ErrorDeUso } from '../src/usuarios-cli.ts'
 import type { Comando } from '../src/usuarios-cli.ts'
 import { verifyPassword } from '../src/utils/password.ts'
 import { pool } from '../src/utils/db.ts'
+import usuarios from '../src/models/usuarios.ts'
+import sesiones from '../src/models/sesiones.ts'
 
 afterAll(async () => {
   await pool.end()
@@ -65,7 +67,7 @@ describe('ejecutar', () => {
   const crearAna: Comando = { accion: 'crear', username: 'ana', nombre: 'Ana', apellido: 'Pérez', rol: 'admin' }
 
   beforeEach(async () => {
-    await pool.query('TRUNCATE usuarios RESTART IDENTITY')
+    await pool.query('TRUNCATE usuarios RESTART IDENTITY CASCADE')
   })
 
   const hashDe = async (username: string) => {
@@ -108,6 +110,29 @@ describe('ejecutar', () => {
     expect(await ejecutar({ accion: 'baja', username: 'ana' })).toMatch(/^ana ya estaba dado de baja desde \d{4}-\d{2}-\d{2}\.$/)
     expect(await ejecutar({ accion: 'alta', username: 'ana' })).toBe('ana dado de alta: puede volver a entrar.')
     expect(await ejecutar({ accion: 'alta', username: 'ana' })).toBe('ana ya estaba activo.')
+  })
+
+  test('cambiar la clave y dar de baja cierran las sesiones abiertas', async () => {
+    await ejecutar(crearAna, clave)
+    const ana = await usuarios.getByUsername('ana')
+    const id = ana?.id ?? 0
+    const contarSesiones = async () => {
+      const { rows } = await pool.query('SELECT COUNT(*)::int AS cantidad FROM sesiones WHERE usuario_id = $1', [id])
+      return rows[0].cantidad as number
+    }
+
+    await sesiones.crear(id)
+    await sesiones.crear(id)
+    expect(await ejecutar({ accion: 'clave', username: 'ana' }, clave)).toBe(
+      'Contraseña de ana cambiada. Se cerraron sus 2 sesiones abiertas.',
+    )
+    expect(await contarSesiones()).toBe(0)
+
+    await sesiones.crear(id)
+    expect(await ejecutar({ accion: 'baja', username: 'ana' })).toBe(
+      'ana dado de baja: ya no puede entrar. Se cerró su sesión abierta.',
+    )
+    expect(await contarSesiones()).toBe(0)
   })
 
   test('listar muestra cada usuario con su estado', async () => {

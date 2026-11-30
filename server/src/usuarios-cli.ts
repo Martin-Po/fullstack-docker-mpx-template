@@ -12,6 +12,7 @@ import { pool } from './utils/db.ts'
 import { passwordSchema, hashPassword } from './utils/password.ts'
 import usuarios from './models/usuarios.ts'
 import type { Rol, Usuario } from './models/usuarios.ts'
+import sesiones from './models/sesiones.ts'
 
 const AYUDA = `Uso: usuarios <acción> [usuario] [opciones]
 
@@ -198,6 +199,13 @@ const formatearTabla = (filas: string[][]) => {
   return filas.map((fila) => fila.map((celda, i) => celda.padEnd(anchos[i] ?? 0)).join('  ').trimEnd()).join('\n')
 }
 
+const sesionesCerradas = (cantidad: number) => {
+  if (cantidad === 0) {
+    return ''
+  }
+  return cantidad === 1 ? ' Se cerró su sesión abierta.' : ` Se cerraron sus ${cantidad} sesiones abiertas.`
+}
+
 const buscar = async (username: string): Promise<Usuario> => {
   const usuario = await usuarios.getByUsername(username)
   if (!usuario) {
@@ -250,7 +258,9 @@ export const ejecutar = async (comando: Comando, pedirClave = pedirClaveNueva): 
       const usuario = await buscar(comando.username)
       const clave = await pedirClave()
       await usuarios.setPassword(usuario.username, await hashPassword(clave))
-      return `Contraseña de ${usuario.username} cambiada.`
+      // Por si la anterior se filtró: hay que volver a entrar con la nueva en todos lados
+      const cerradas = await sesiones.borrarDeUsuario(usuario.id)
+      return `Contraseña de ${usuario.username} cambiada.${sesionesCerradas(cerradas)}`
     }
 
     case 'baja': {
@@ -259,7 +269,8 @@ export const ejecutar = async (comando: Comando, pedirClave = pedirClaveNueva): 
         return `${usuario.username} ya estaba dado de baja desde ${fecha(usuario.fecha_baja)}.`
       }
       await usuarios.darDeBaja(usuario.username)
-      return `${usuario.username} dado de baja: ya no puede entrar.`
+      const cerradas = await sesiones.borrarDeUsuario(usuario.id)
+      return `${usuario.username} dado de baja: ya no puede entrar.${sesionesCerradas(cerradas)}`
     }
 
     case 'alta': {

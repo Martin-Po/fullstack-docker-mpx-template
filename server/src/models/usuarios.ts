@@ -41,6 +41,15 @@ const getByUsername = async (username: string): Promise<Usuario | undefined> => 
   return result.rows[0]
 }
 
+// Solo para verificar el login: es la única función que devuelve el hash
+const getForLogin = async (username: string): Promise<(Usuario & { password_hash: string }) | undefined> => {
+  const result = await pool.query<Usuario & { password_hash: string }>(
+    `SELECT ${COLUMNS}, password_hash FROM usuarios WHERE username = $1`,
+    [normalize(username)],
+  )
+  return result.rows[0]
+}
+
 const create = async (usuario: UsuarioInput): Promise<Usuario> => {
   const username = normalize(usuario.username)
   try {
@@ -91,4 +100,4 @@ const darDeAlta = async (username: string): Promise<Usuario | undefined> => {
   return result.rows[0]
 }
 
-export default { getAll, getByUsername, create, setPassword, darDeBaja, darDeAlta }
+export default { getAll, getByUsername, getForLogin, create, setPassword, darDeBaja, darDeAlta }

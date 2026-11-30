@@ -1,0 +1,66 @@
+import crypto from 'node:crypto'
+import { Router } from 'express'
+import { z } from 'zod'
+import usuarios from '../models/usuarios.ts'
+import type { Usuario } from '../models/usuarios.ts'
+import sesiones from '../models/sesiones.ts'
+import cookie from '../utils/cookie.ts'
+import logger from '../utils/logger.ts'
+import { hashPassword, verifyPassword } from '../utils/password.ts'
+
+// Entrar, salir y preguntar quién soy. Se monta en /<APP_NAME>/api solo si LOGIN=si.
+const loginRouter = Router()
+
+// Al entrar no se aplican las reglas de una contraseña nueva: si cambian, las viejas siguen sirviendo
+const loginSchema = z.object({
+  username: z.string().trim().toLowerCase().max(50),
+  password: z.string().max(200),
+})
+
+// Lo que el front necesita saber del usuario
+const datosPublicos = (usuario: Usuario) => ({
+  username: usuario.username,
+  nombre: usuario.nombre,
+  apellido: usuario.apellido,
+  rol: usuario.rol,
+})
+
+// Si el usuario no existe, la contraseña se verifica igual contra este hash de mentira:
+// así la respuesta tarda lo mismo y no se puede averiguar qué usuarios existen midiendo el tiempo
+const hashFalso = hashPassword(crypto.randomUUID())
+
+loginRouter.post('/login', async (request, response) => {
+  const { username, password } = loginSchema.parse(request.body)
+
+  const usuario = await usuarios.getForLogin(username)
+  const passwordOk = await verifyPassword(password, usuario?.password_hash ?? (await hashFalso))
+
+  // El mismo mensaje para todo: no dice si el usuario existe
+  if (!usuario || usuario.fecha_baja || !passwordOk) {
+    logger.warn('Login fallido', { username })
+    response.status(401).json({ error: 'invalid username or password' })
+    return
+  }
+
+  await sesiones.limpiarVencidas()
+  const token = await sesiones.crear(usuario.id)
+  cookie.poner(request, response, token)
+  logger.info('Login', { username: usuario.username })
+  response.json(datosPublicos(usuario))
+})
+
+// Cierra la sesión de este dispositivo. Responde 204 aunque no hubiera sesión.
+loginRouter.post('/logout', async (request, response) => {
+  if (request.sesionToken) {
+    await sesiones.borrar(request.sesionToken)
+  }
+  cookie.borrar(request, response)
+  response.status(204).end()
+})
+
+// El front pregunta al abrir: si hay login y quién es el usuario (null si no entró)
+loginRouter.get('/sesion', (request, response) => {
+  response.json({ login: true, usuario: request.usuario ? datosPublicos(request.usuario) : null })
+})
+
+export default loginRouter

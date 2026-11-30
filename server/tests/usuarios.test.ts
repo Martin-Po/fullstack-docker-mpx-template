@@ -3,9 +3,9 @@ import usuarios from '../src/models/usuarios.ts'
 import type { Rol, UsuarioInput } from '../src/models/usuarios.ts'
 import { pool } from '../src/utils/db.ts'
 
-// Cada test arranca con la tabla vacía
+// Cada test arranca con la tabla vacía. CASCADE: también vacía sesiones, que depende de usuarios.
 beforeEach(async () => {
-  await pool.query('TRUNCATE usuarios RESTART IDENTITY')
+  await pool.query('TRUNCATE usuarios RESTART IDENTITY CASCADE')
 })
 
 afterAll(async () => {
