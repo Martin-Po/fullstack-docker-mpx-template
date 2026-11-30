@@ -10,6 +10,7 @@ Cada app vive bajo su propia ruta (`/demo/`, `/otra-app/`...) y se publica sola 
 - **Tests:** Vitest. Los del server corren contra un Postgres de prueba; los del front, con Testing Library.
 - **Calidad:** ESLint, chequeo de tipos y una CI en GitHub Actions.
 - **Producción:** cada push a `main` que pasa los tests se publica solo en la Pi, que arma la imagen allá mismo. Si una app crece, `vps/` la lleva a un VPS propio.
+- **Login opcional:** usuarios propios de la app, sesión en una cookie y pantalla para entrar. Se activa o se apaga con `LOGIN` en `app.env`.
 - **Ejemplo:** el módulo `notas`, completo de punta a punta, para usar de molde o borrar.
 
 ## Qué necesitás en la PC
@@ -26,6 +27,7 @@ npm run dev       # levanta la base, el server y el front (Ctrl+C para parar)
 
 - **Dirección:** la app queda en http://localhost:5173/demo/.
 - **La primera vez** tarda más, porque instala las dependencias.
+- **Tu usuario:** con el login activo (`LOGIN=si`, el valor que trae), la app pide usuario y contraseña, y no hay ninguno de fábrica. Creá el tuyo con `npm run usuarios -- crear <usuario> --nombre <nombre> --admin` (ver [Login](#login)).
 - **Datos de ejemplo:** `npm run db:seed` carga unas notas.
 - **Recarga en caliente:** al guardar un archivo, el front se actualiza al instante y el server se reinicia solo.
 
@@ -43,11 +45,12 @@ Todos corren en Docker.
 | `npm run prod` | Arma la imagen de producción y la levanta en http://localhost:3001/demo/. |
 | `npm run db:seed` | Carga datos de ejemplo, solo si la tabla está vacía. |
 | `npm run db:prune` | Borra todas las tablas y los datos de la base local. Al reiniciar, la app vuelve a migrar. |
+| `npm run usuarios -- <acción>` | Crea y administra los usuarios del login en la base local (ver [Login](#login)). |
 
 ## Cómo está organizado
 
 ```
-app.env               el nombre de la app: el único lugar donde va
+app.env               el nombre de la app (el único lugar donde va) y si usa login
 compose.yml           solo para la PC: la base, el entorno de desarrollo y la prueba de producción
 Dockerfile            la imagen de producción
 scripts/setup.mjs     genera los secretos locales
@@ -55,10 +58,12 @@ vps/                  para correr la app sola en un VPS, fuera de la Pi
 
 server/
   src/index.ts        arranque: espera la base, migra y recién ahí atiende pedidos
-  src/app.ts          Express: rutas, front compilado y manejo de errores
-  src/controllers/    las rutas de cada recurso
-  src/models/         el SQL de cada recurso
-  src/utils/          configuración, base, logger, middleware y migrador
+  src/app.ts          Express: rutas, login, front compilado y manejo de errores
+  src/usuarios-cli.ts el comando para administrar los usuarios del login
+  src/controllers/    las rutas de cada recurso (login.ts: entrar, salir y la sesión)
+  src/models/         el SQL de cada recurso (usuarios.ts y sesiones.ts: el login)
+  src/utils/          configuración, base, logger, middleware, migrador, contraseñas,
+                      cookie de sesión y límite de intentos
   migrations/         archivos .sql numerados
   scripts/            seed y prune
   tests/
@@ -69,9 +74,9 @@ web/
   src/main.tsx        tema, avisos y router
   src/App.tsx         las páginas de la app
   src/theme.ts        colores, fuente y modo oscuro
-  src/components/     pantallas y piezas de la interfaz
+  src/components/     pantallas y piezas de la interfaz (LoginForm.tsx: la pantalla para entrar)
   src/services/       las llamadas a la API, con axios
-  src/context/        el aviso global (useAlert)
+  src/context/        el aviso global (useAlert) y la sesión (useSesion)
   src/tests/
 ```
 
@@ -82,12 +87,14 @@ web/
 3. **Nombre visible:** el título de la pestaña va en `web/index.html` y el de la barra, en `web/src/components/structures/HomeStructure.tsx`. El ícono es `web/public/favicon.svg`.
 4. **Colores:** van en `web/src/theme.ts`. Alcanza con el `main` de cada color, para el modo claro y para el oscuro. En los componentes, usá siempre los colores del tema (`color="primary"`, `sx={{ color: 'text.secondary' }}`) y nunca un hex: así el modo oscuro anda solo.
 5. **El ejemplo `notas`:** sacalo o usalo de base, como se explica abajo.
-6. **Probar:** `npm run setup` y `npm run dev`.
-7. **Primer push a `main`:** si pasan los tests, la CI crea la rama `deploy`, que es la que publica la Pi.
-8. **Publicar en la Pi:** lo hace la plataforma de la Pi, que vive en el repo `infra`:
-   - Corré `~/infra/bin/nueva-app <nombre> <usuario/repo>`.
+6. **Login:** decidí si la app lo usa, con `LOGIN=si` o `LOGIN=no` en `app.env` (ver [Login](#login)).
+7. **Probar:** `npm run setup` y `npm run dev`. Con login, creá tu usuario con `npm run usuarios`.
+8. **Primer push a `main`:** si pasan los tests, la CI crea la rama `deploy`, que es la que publica la Pi.
+9. **Publicar en la Pi:** lo hace la plataforma de la Pi, que vive en el repo `infra`:
+   - Corré `~/infra/bin/nueva-app <nombre> <usuario/repo>`. Por defecto, desde afuera de casa Nginx pide su clave antes de llegar a la app; con `--publica`, no (ver [Login](#login), «En la Pi: la clave de Nginx»).
    - La primera vez muestra una *deploy key*: pegala en el repo, en *Settings → Deploy keys*, sin *Allow write access*, y corré el mismo comando otra vez. La clave solo sirve para leer este repo.
    - Crea la base, el secreto, la ruta y el contenedor. La app queda en `/<nombre>/`.
+   - Con login, creá los usuarios en la Pi: `docker exec -it app-<nombre> node server/dist/usuarios-cli.js crear <usuario> --nombre <nombre>`.
 
    Desde ahí, cada push a `main` se publica solo.
 
@@ -121,6 +128,72 @@ Después, `npm run lint`, `npm run typecheck` y `npm test` muestran si quedó al
 - **Cómo los lee la app:** de `/run/secrets/<nombre>`, donde los monta Docker. Si el archivo no está, los toma de la variable de entorno; así corren los tests en la CI.
 - **Para agregar uno:** sumalo a la lista `SECRETS` de `scripts/setup.mjs`, a `secrets:` en `compose.yml` y a `server/src/utils/config.ts`.
 - **Nunca van en el código ni en `app.env`.**
+
+## Login
+
+Con `LOGIN=si` en `app.env`, que es el valor que trae, la app tiene usuarios propios: pide usuario y contraseña antes de mostrar cualquier página, y la barra muestra quién entró y el botón para salir. Con `LOGIN=no`, la app anda abierta, sin pedir nada, como si el login no existiera; las tablas se crean igual y quedan vacías.
+
+### Los usuarios
+
+No hay registro abierto ni usuarios de fábrica: se crean con el comando de usuarios. La contraseña se pide dos veces, sin mostrarla, y nunca va escrita en el comando (así no queda en el historial). Tiene que tener al menos 8 caracteres.
+
+| Acción | Qué hace |
+| --- | --- |
+| `crear <usuario> --nombre <nombre> [--apellido <apellido>] [--admin]` | Crea un usuario. Con `--admin`, con rol admin; si no, `usuario`. |
+| `listar` | Muestra todos, con su rol y si están activos o de baja. |
+| `clave <usuario>` | Le cambia la contraseña y cierra todas sus sesiones. |
+| `baja <usuario>` | Ya no puede entrar, y se cierran sus sesiones. El usuario no se borra. |
+| `alta <usuario>` | Vuelve a poder entrar. |
+
+Dónde se corre:
+
+- **En la PC:** `npm run usuarios -- crear ana --nombre Ana --admin`, contra la base local.
+- **En la Pi:** `docker exec -it app-<nombre> node server/dist/usuarios-cli.js crear ana --nombre Ana --admin`.
+- **En un VPS:** en la carpeta `vps/`, `docker compose exec app node server/dist/usuarios-cli.js crear ana --nombre Ana --admin`.
+
+El usuario se escribe siempre en minúscula: «Ana» y «ana» son el mismo. Lleva de 3 a 50 caracteres: letras sin acento, números, punto, guion o guion bajo.
+
+Para pedir la contraseña sin mostrarla, el comando necesita una terminal de verdad. Si en Git Bash dice «the input device is not a TTY», corrélo en PowerShell o en Windows Terminal.
+
+### Cómo funciona
+
+- **Entrar** (`POST /<nombre>/api/login`) crea una sesión y la guarda en una cookie:
+  - *httpOnly*: el JavaScript de la página no la puede leer.
+  - `SameSite=Strict`: otro sitio no la puede usar para hacer pedidos en tu nombre.
+  - Solo vale para la ruta de la app, porque todas las apps comparten la dirección de la Pi.
+  - Vence a los 7 días sin usarla. Mientras se usa, se renueva.
+- **La base** guarda el hash del código de cada sesión, nunca el código. Las contraseñas se guardan con scrypt.
+- **Salir** (`POST /<nombre>/api/logout`) cierra la sesión de ese dispositivo; las de otros dispositivos siguen.
+- **Límite de intentos:** con 5 intentos fallidos seguidos para un usuario, el login queda bloqueado 15 minutos, aunque la contraseña sea correcta. Cuentan también los usuarios que no existen, así el bloqueo no delata cuáles existen.
+- **El mismo error para todo:** un usuario que no existe, uno dado de baja y una contraseña mala dan el mismo «Usuario o contraseña incorrectos.» y tardan lo mismo.
+- **Si la sesión vence** mientras se usa la app, el próximo pedido a la API vuelve al login con un aviso.
+
+### Qué queda protegido
+
+Con login, **toda la API pide sesión**, salvo `/<nombre>/api/health` (lo consulta Docker) y el login mismo. Una ruta nueva nace protegida: no hay que acordarse de protegerla.
+
+- **En el server,** cada pedido con sesión trae el usuario en `request.usuario` (username, nombre, apellido y rol).
+- **Para una ruta solo de admins,** agregá `middleware.soloAdmin`:
+  ```ts
+  notasRouter.delete('/:id', middleware.soloAdmin, async (request, response) => { ... })
+  ```
+- **En el front,** `useSesion()` da `usuario` y `salir()`. La página en sí (HTML, JavaScript) se sirve a cualquiera: no tiene datos, los datos vienen de la API.
+
+### `http` y `https`
+
+La cookie lleva la marca `Secure`, que la hace viajar solo cifrada, cuando se entró por `https`: el link público de la Pi o un VPS. En casa se entra por `http`, y ahí no se puede marcar, porque el navegador no la guardaría. Por eso, al entrar desde casa, la contraseña viaja sin cifrar por tu red. Si te preocupa, en casa usá también el link `https`.
+
+### En la Pi: la clave de Nginx
+
+En la Pi, Nginx puede pedir su propia clave, la del cartelito del navegador, antes de llegar a la app. Esa clave pide `nueva-app` por defecto, solo desde afuera de casa; con `--publica`, no la pide. Es independiente del login de la app, y se elige por app:
+
+| La app | `LOGIN` | Clave de Nginx | Desde afuera de casa se entra con |
+| --- | --- | --- | --- |
+| Solo para vos, sin usuarios | `no` | sí (`nueva-app` normal) | La clave de Nginx |
+| Con usuarios propios | `si` | sí (`nueva-app` normal) | La clave de Nginx y después el login de la app |
+| Para gente que no debe tener la clave compartida | `si` | no (`nueva-app --publica`) | Solo el login de la app |
+
+La clave de Nginx es una barrera muy buena: sin ella, desde internet no se llega a la app. Pero no tiene límite de intentos ni salir, y es una sola para todas las apps. Por eso, con login, lo más seguro es tener las dos, y dejar solo el login para las apps que tienen que usar personas de afuera.
 
 ## Producción
 
@@ -163,6 +236,7 @@ Hace falta un VPS con Docker, con los puertos 80 y 443 abiertos, y un dominio o 
    ```
    La carpeta queda cerrada para los demás usuarios, pero el archivo no puede ser 600: la app corre con su propio usuario dentro del contenedor y no lo podría leer.
 5. **Levantar:** `docker compose up -d`. La primera vez arma la imagen. La app queda en `https://<dominio>/<nombre>/` y arranca sola si el VPS se reinicia.
+   - Con login, creá tu usuario: `docker compose exec app node server/dist/usuarios-cli.js crear <usuario> --nombre <nombre> --admin`. En el VPS todo va por `https`, así que la cookie de sesión sale siempre marcada `Secure`.
 6. **Actualización automática:** `crontab -e` y agregá esta línea:
    ```
    */2 * * * * $HOME/<nombre>/vps/actualizar.sh 2>&1 | logger -t <nombre>
