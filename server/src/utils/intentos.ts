@@ -1,6 +1,8 @@
 // El límite de intentos de login. Después de MAX_FALLIDOS intentos fallidos seguidos
 // para un mismo usuario, el login queda bloqueado BLOQUEO_MS, aunque la contraseña
 // sea correcta. Así nadie puede probar contraseñas sin freno desde el link público.
+// El cambio de contraseña usa la misma cuenta: equivocarse con la actual también suma,
+// y un bloqueo frena las dos cosas (ver controllers/login.ts).
 //
 // - Va por usuario y no por IP: a la app todas las conexiones le llegan desde Nginx,
 //   con la misma IP.

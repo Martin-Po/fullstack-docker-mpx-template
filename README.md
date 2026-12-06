@@ -135,7 +135,7 @@ Después, `npm run lint`, `npm run typecheck` y `npm test` muestran si quedó al
 
 ## Login
 
-Con `LOGIN=si` en `app.env`, que es el valor que trae, la app tiene usuarios propios: pide usuario y contraseña antes de mostrar cualquier página, y la barra muestra quién entró y el botón para salir. Con `LOGIN=no`, la app anda abierta, sin pedir nada, como si el login no existiera; las tablas se crean igual y quedan vacías.
+Con `LOGIN=si` en `app.env`, que es el valor que trae, la app tiene usuarios propios: pide usuario y contraseña antes de mostrar cualquier página, y en la barra el nombre de quien entró abre el menú de la cuenta, con «Cambiar contraseña» y «Salir». Con `LOGIN=no`, la app anda abierta, sin pedir nada, como si el login no existiera; las tablas se crean igual y quedan vacías.
 
 ### Los usuarios
 
@@ -145,7 +145,7 @@ No hay registro abierto ni usuarios de fábrica: se crean con el comando de usua
 | --- | --- |
 | `crear <usuario> --nombre <nombre> [--apellido <apellido>] [--admin]` | Crea un usuario. Con `--admin`, con rol admin; si no, `usuario`. |
 | `listar` | Muestra todos, con su rol y si están activos o de baja. |
-| `clave <usuario>` | Le cambia la contraseña y cierra todas sus sesiones. |
+| `clave <usuario>` | Le cambia la contraseña y cierra todas sus sesiones. Para la propia, también está «Cambiar contraseña» en la app. |
 | `baja <usuario>` | Ya no puede entrar, y se cierran sus sesiones. El usuario no se borra. |
 | `alta <usuario>` | Vuelve a poder entrar. |
 
@@ -168,7 +168,8 @@ Para pedir la contraseña sin mostrarla, el comando necesita una terminal de ver
   - Vence a los 7 días sin usarla. Mientras se usa, se renueva.
 - **La base** guarda el hash del código de cada sesión, nunca el código. Las contraseñas se guardan con scrypt.
 - **Salir** (`POST /<nombre>/api/logout`) cierra la sesión de ese dispositivo; las de otros dispositivos siguen.
-- **Límite de intentos:** con 5 intentos fallidos seguidos para un usuario, el login queda bloqueado 15 minutos, aunque la contraseña sea correcta. Cuentan también los usuarios que no existen, así el bloqueo no delata cuáles existen.
+- **Cambiar la propia contraseña** (`POST /<nombre>/api/clave`, desde el menú de la cuenta) pide la actual y la nueva. Cierra las sesiones de los otros dispositivos y deja abierta la de este.
+- **Límite de intentos:** con 5 intentos fallidos seguidos para un usuario, el login queda bloqueado 15 minutos, aunque la contraseña sea correcta. Cuentan también los usuarios que no existen, así el bloqueo no delata cuáles existen. Equivocarse con la actual al cambiar la contraseña suma a la misma cuenta, y el bloqueo frena las dos cosas: si no, quien use una sesión que quedó abierta podría probar contraseñas sin freno.
 - **El mismo error para todo:** un usuario que no existe, uno dado de baja y una contraseña mala dan el mismo «Usuario o contraseña incorrectos.» y tardan lo mismo.
 - **Si la sesión vence** mientras se usa la app, el próximo pedido a la API vuelve al login con un aviso.
 

@@ -33,4 +33,10 @@ const logout = async () => {
   await axios.post(`${baseUrl}/logout`)
 }
 
-export default { getEstado, login, logout }
+// Cambia la contraseña propia. Si la actual no coincide, axios tira un error con status 400;
+// si hubo demasiados intentos, 429 (ver CambiarClaveDialog)
+const cambiarClave = async (actual: string, nueva: string) => {
+  await axios.post(`${baseUrl}/clave`, { actual, nueva })
+}
+
+export default { getEstado, login, logout, cambiarClave }

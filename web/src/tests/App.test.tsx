@@ -65,12 +65,12 @@ describe('App', () => {
 })
 
 describe('login', () => {
-  test('sin login no pide usuario ni muestra Salir', async () => {
+  test('sin login no pide usuario ni muestra la cuenta', async () => {
     renderApp('/no-existe')
 
     await screen.findByText(/Página no encontrada/)
     expect(screen.queryByRole('heading', { name: 'Entrar' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cuenta' })).not.toBeInTheDocument()
   })
 
   test('con login y sin sesión, el formulario reemplaza a las páginas', async () => {
@@ -102,16 +102,58 @@ describe('login', () => {
     vi.mocked(sesionService.logout).mockResolvedValue()
     renderApp('/no-existe')
 
-    await user.click(await screen.findByRole('button', { name: 'Salir' }))
+    await user.click(await screen.findByRole('button', { name: 'Cuenta' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Salir' }))
 
     expect(sesionService.logout).toHaveBeenCalled()
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
   })
 
+  // Abre el diálogo desde el menú de la cuenta y carga las tres contraseñas
+  const cargarCambioDeClave = async (user: ReturnType<typeof userEvent.setup>, repetida: string) => {
+    await user.click(await screen.findByRole('button', { name: 'Cuenta' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Cambiar contraseña' }))
+    await user.type(screen.getByLabelText(/Contraseña actual/), '12345678')
+    await user.type(screen.getByLabelText(/Contraseña nueva/), 'una-clave-nueva')
+    await user.type(screen.getByLabelText(/Repetí la nueva/), repetida)
+  }
+
+  test('desde la cuenta se cambia la contraseña: pide la actual y la nueva dos veces', async () => {
+    const user = userEvent.setup()
+    vi.mocked(sesionService.getEstado).mockResolvedValue({ login: true, usuario: ana })
+    vi.mocked(sesionService.cambiarClave).mockResolvedValue()
+    renderApp('/no-existe')
+
+    await cargarCambioDeClave(user, 'una-clave-distinta')
+    expect(screen.getByRole('button', { name: 'Cambiar' })).toBeDisabled()
+
+    await user.clear(screen.getByLabelText(/Repetí la nueva/))
+    await user.type(screen.getByLabelText(/Repetí la nueva/), 'una-clave-nueva')
+    await user.click(screen.getByRole('button', { name: 'Cambiar' }))
+
+    expect(sesionService.cambiarClave).toHaveBeenCalledWith('12345678', 'una-clave-nueva')
+    expect(await screen.findByText('Contraseña cambiada')).toBeInTheDocument()
+  })
+
+  test('si hubo demasiados intentos, el cambio de contraseña avisa cuánto esperar', async () => {
+    const user = userEvent.setup()
+    vi.mocked(sesionService.getEstado).mockResolvedValue({ login: true, usuario: ana })
+    vi.mocked(sesionService.cambiarClave).mockRejectedValue(
+      errorHttp(429, { error: 'too many attempts', retryAfter: 900 }, '/demo/api/clave'),
+    )
+    renderApp('/no-existe')
+
+    await cargarCambioDeClave(user, 'una-clave-nueva')
+    await user.click(screen.getByRole('button', { name: 'Cambiar' }))
+
+    expect(await screen.findByText('Demasiados intentos fallidos. Probá de nuevo en 15 minutos.')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
   test('si la sesión vence, el próximo pedido a la API vuelve al login con un aviso', async () => {
     vi.mocked(sesionService.getEstado).mockResolvedValue({ login: true, usuario: ana })
     renderApp('/no-existe')
-    await screen.findByRole('button', { name: 'Salir' })
+    await screen.findByRole('button', { name: 'Cuenta' })
 
     // Un pedido cualquiera que el server rechaza porque la sesión ya no vale
     await act(async () => {

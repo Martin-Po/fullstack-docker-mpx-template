@@ -207,6 +207,96 @@ describe('la API protegida', () => {
   })
 })
 
+describe('POST /clave', () => {
+  const cambiar = (cookie: string, actual: string, nueva = 'otra-clave-larga') =>
+    api.post(`${base}/clave`).set('Cookie', cookie).send({ actual, nueva })
+
+  test('cambia la contraseña, cierra los otros dispositivos y deja abierto este', async () => {
+    const pc = await entrar()
+    const celular = await entrar()
+
+    const response = await cambiar(pc.cookie, 'clave-de-ana').expect(204)
+
+    // Este dispositivo recibe una sesión nueva y sigue adentro
+    const nueva = primeraCookie(response).split(';')[0] ?? ''
+    await api.get(`${base}/notas`).set('Cookie', nueva).expect(200)
+    await api.get(`${base}/notas`).set('Cookie', celular.cookie).expect(401)
+
+    await api.post(`${base}/login`).send({ username: 'ana', password: 'clave-de-ana' }).expect(401)
+    await entrar('ana', 'otra-clave-larga')
+  })
+
+  test('con la actual equivocada responde 400 y no cambia nada', async () => {
+    const { cookie } = await entrar()
+
+    const response = await cambiar(cookie, 'no-es').expect(400)
+    expect(response.body.error).toBe('la contraseña actual no es correcta')
+    await entrar()
+  })
+
+  test('la nueva tiene que tener al menos 8 caracteres', async () => {
+    const { cookie } = await entrar()
+
+    const response = await cambiar(cookie, 'clave-de-ana', '1234').expect(400)
+    expect(response.body.details[0].message).toBe('la contraseña lleva al menos 8 caracteres')
+  })
+
+  test('sin sesión responde 401', async () => {
+    await api.post(`${base}/clave`).send({ actual: 'clave-de-ana', nueva: 'otra-clave-larga' }).expect(401)
+  })
+
+  describe('límite de intentos', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    test('5 errores con la actual bloquean el cambio y el login 15 minutos', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      const { cookie } = await entrar()
+
+      for (let i = 0; i < MAX_FALLIDOS; i++) {
+        await cambiar(cookie, 'no-es').expect(400)
+      }
+
+      // Bloqueado aunque la actual sea correcta, y el login también
+      const bloqueado = await cambiar(cookie, 'clave-de-ana').expect(429)
+      expect(bloqueado.body).toEqual({ error: 'too many attempts', retryAfter: BLOQUEO_MS / 1000 })
+      expect(bloqueado.get('Retry-After')).toBe(String(BLOQUEO_MS / 1000))
+      await api.post(`${base}/login`).send({ username: 'ana', password: 'clave-de-ana' }).expect(429)
+
+      // Pasan los 15 minutos: la contraseña no cambió y se puede cambiar
+      vi.setSystemTime(Date.now() + BLOQUEO_MS)
+      await cambiar(cookie, 'clave-de-ana').expect(204)
+    })
+
+    test('los errores del login y del cambio suman juntos', async () => {
+      const { cookie } = await entrar()
+
+      for (let i = 0; i < MAX_FALLIDOS - 1; i++) {
+        await api.post(`${base}/login`).send({ username: 'ana', password: 'otra-clave' }).expect(401)
+      }
+      await cambiar(cookie, 'no-es').expect(400)
+
+      await cambiar(cookie, 'clave-de-ana').expect(429)
+    })
+
+    test('un cambio bueno reinicia la cuenta', async () => {
+      const { cookie } = await entrar()
+
+      for (let i = 0; i < MAX_FALLIDOS - 1; i++) {
+        await cambiar(cookie, 'no-es').expect(400)
+      }
+      const response = await cambiar(cookie, 'clave-de-ana').expect(204)
+      const nueva = primeraCookie(response).split(';')[0] ?? ''
+
+      for (let i = 0; i < MAX_FALLIDOS - 1; i++) {
+        await cambiar(nueva, 'no-es').expect(400)
+      }
+      await cambiar(nueva, 'otra-clave-larga', 'una-tercera-clave').expect(204)
+    })
+  })
+})
+
 describe('POST /logout', () => {
   test('cierra la sesión de este dispositivo y no la de los otros', async () => {
     const pc = await entrar()
