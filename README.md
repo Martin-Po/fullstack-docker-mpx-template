@@ -102,7 +102,7 @@ web/
 
 En el server:
 
-- **La migración:** `server/migrations/001_notas.sql` se borra antes del primer deploy. Si la app ya se publicó, no la borres: agregá una migración nueva con `DROP TABLE notas;`.
+- **Las migraciones:** `server/migrations/001_notas.sql` y `005_notas_auditoria.sql` se borran antes del primer deploy. Si la app ya se publicó, no las borres: agregá una migración nueva con `DROP TABLE notas;`.
 - **El código:** borrá `server/src/models/notas.ts` y `server/src/controllers/notas.ts`, y en `server/src/app.ts` sacá el import de `notasRouter` y su `app.use`.
 - **El test:** `server/tests/notas_api.test.ts`.
 - **El seed:** en `server/scripts/seed.ts`, cambiá los ejemplos por los de tu app. Si no lo vas a usar, borralo junto con el script `db:seed` de `server/package.json` y del `package.json` de la raíz.
@@ -116,8 +116,12 @@ Después, `npm run lint`, `npm run typecheck` y `npm test` muestran si quedó al
 
 ## Base de datos
 
-- **Cambios en la base:** agregá un archivo en `server/migrations` con el número siguiente, por ejemplo `002_agregar_categoria.sql`. Al arrancar, la app aplica las que falten, cada una entera o nada.
+- **Cambios en la base:** agregá un archivo en `server/migrations` con el número siguiente, por ejemplo `006_agregar_categoria.sql`. Al arrancar, la app aplica las que falten, cada una entera o nada.
 - **Una migración ya aplicada no se edita:** para cambiar algo, se agrega otra.
+- **Auditoría:** la base guarda sola cada alta, cambio y borrado en la tabla `historial_cambios`, con cómo estaba la fila y cómo quedó, y pone sola la `fecha_modificacion`. Lo arma `004_auditoria.sql`.
+  - **Para conectar una tabla nueva:** que tenga `fecha_alta` y `fecha_modificacion`, como `notas`, y en la misma migración que la crea, los dos triggers de `005_notas_auditoria.sql` con el nombre de la tabla. Si la clave es compuesta, se pasan sus columnas: `registrar_cambio('nota_id', 'etiqueta_id')`.
+  - **Para ver la historia de una fila:** `SELECT fecha, accion, antes, despues FROM historial_cambios WHERE tabla = 'notas' AND registro_id = '3' ORDER BY id;`
+  - **`usuarios` y `sesiones` no se conectan:** el historial guardaría una copia del hash de cada contraseña, y las sesiones cambian todo el tiempo.
 - **El SQL de cada recurso** va en `server/src/models/`, siempre con parámetros (`$1`, `$2`...) y nunca armando el texto con los datos.
 - **Para conectarte con un cliente como DBeaver** mientras corre `npm run dev`: `localhost:5432`, con usuario y base `app`. La contraseña está en `secrets/db_password.txt`.
 - **Los tests** usan siempre la base `app_test`, nunca la de desarrollo.

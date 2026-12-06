@@ -8,9 +8,10 @@ import { pool } from '../src/utils/db.ts'
 const api = supertest(crearApp({ login: false }))
 const url = `${config.BASE_PATH}/api/notas`
 
-// Cada test arranca con la tabla vacía
+// Cada test arranca con la tabla vacía y sin historial de notas
 beforeEach(async () => {
   await pool.query('TRUNCATE notas RESTART IDENTITY')
+  await pool.query("DELETE FROM historial_cambios WHERE tabla = 'notas'")
 })
 
 afterAll(async () => {
@@ -126,5 +127,33 @@ describe('DELETE /notas/:id', () => {
 
   test('si no existe devuelve 404', async () => {
     await api.delete(`${url}/999`).expect(404)
+  })
+})
+
+// La tabla notas está conectada a la auditoría (migraciones 004 y 005)
+describe('auditoría de notas', () => {
+  const historial = async (id: number) => {
+    const result = await pool.query<{ accion: string }>(
+      "SELECT accion FROM historial_cambios WHERE tabla = 'notas' AND registro_id = $1 ORDER BY id",
+      [String(id)],
+    )
+    return result.rows.map((cambio) => cambio.accion)
+  }
+
+  test('el alta, el cambio y el borrado quedan en el historial', async () => {
+    const { id } = (await crearNota('Original')) as { id: number }
+    await api.put(`${url}/${id}`).send({ titulo: 'Cambiada' }).expect(200)
+    await api.delete(`${url}/${id}`).expect(204)
+
+    expect(await historial(id)).toEqual(['alta', 'cambio', 'borrado'])
+  })
+
+  test('guardar sin cambios no deja registro ni fecha de modificación', async () => {
+    const { id } = (await crearNota('Original')) as { id: number }
+
+    const response = await api.put(`${url}/${id}`).send({ titulo: 'Original' }).expect(200)
+
+    expect(response.body.fecha_modificacion).toBeNull()
+    expect(await historial(id)).toEqual(['alta'])
   })
 })

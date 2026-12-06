@@ -43,11 +43,12 @@ const create = async (nota: NotaInput): Promise<Nota> => {
   return result.rows[0] as Nota
 }
 
-// Devuelve undefined si no existe
+// Devuelve undefined si no existe. La fecha de modificación la pone la base,
+// solo si algo cambió (migración 004).
 const update = async (id: number, nota: NotaInput): Promise<Nota | undefined> => {
   const result = await pool.query<Nota>(
     `UPDATE notas
-     SET titulo = $2, contenido = $3, importante = $4, fecha_modificacion = CURRENT_TIMESTAMP
+     SET titulo = $2, contenido = $3, importante = $4
      WHERE id = $1
      RETURNING ${COLUMNS}`,
     [id, nota.titulo, nota.contenido, nota.importante],
