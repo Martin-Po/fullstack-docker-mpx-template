@@ -20,8 +20,14 @@ export const HomeStructure = ({ children }: { children: ReactNode }) => {
     <Box sx={{ minHeight: '100vh' }}>
       <AppBar position="static">
         <Toolbar>
-          {/* El nombre que se ve; el de la pestaña está en index.html */}
-          <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
+          {/* El nombre que se ve, con un link al inicio; el de la pestaña está en index.html.
+              Sin esto, desde una página sin menú solo se vuelve con el botón Atrás. */}
+          <Typography
+            variant="h6"
+            component={RouterLink}
+            to="/"
+            sx={{ flexGrow: 1, color: 'inherit', textDecoration: 'none' }}
+          >
             Demo
           </Typography>
 

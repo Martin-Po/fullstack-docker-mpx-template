@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
@@ -47,6 +47,19 @@ describe('App', () => {
 
     expect(await screen.findByText(/Página no encontrada/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/')
+  })
+
+  test('el nombre de la app en la barra lleva al inicio', async () => {
+    const user = userEvent.setup()
+    renderApp('/no-existe')
+    await screen.findByText(/Página no encontrada/)
+
+    // El único link de la barra (header) es el nombre, se llame como se llame la app
+    const nombre = within(screen.getByRole('banner')).getByRole('link')
+    expect(nombre).toHaveAttribute('href', '/')
+
+    await user.click(nombre)
+    expect(screen.queryByText(/Página no encontrada/)).not.toBeInTheDocument()
   })
 
   test('el botón de la barra cambia el modo de color y lo recuerda', async () => {

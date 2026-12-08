@@ -86,7 +86,7 @@ web/
 
 1. **Repo:** generá un repo nuevo desde este en GitHub, con *Use this template*, y clonalo.
 2. **Nombre:** cambialo en `app.env`, solo con minúsculas, números y guiones. De ahí salen la ruta de la app (`/<nombre>/`), la de la API (`/<nombre>/api/`) y el nombre de la base en producción.
-3. **Nombre visible:** el título de la pestaña va en `web/index.html` y el de la barra, en `web/src/components/structures/HomeStructure.tsx`. El ícono es `web/public/favicon.svg`.
+3. **Nombre visible:** el título de la pestaña va en `web/index.html` y el de la barra, en `web/src/components/structures/HomeStructure.tsx`; ese nombre es también el link al inicio. El ícono es `web/public/favicon.svg`.
 4. **Colores:** van en `web/src/theme.ts`. Alcanza con el `main` de cada color, para el modo claro y para el oscuro. En los componentes, usá siempre los colores del tema (`color="primary"`, `sx={{ color: 'text.secondary' }}`) y nunca un hex: así el modo oscuro anda solo.
 5. **El ejemplo `notas`:** sacalo o usalo de base, como se explica abajo.
 6. **Login:** decidí si la app lo usa, con `LOGIN=si` o `LOGIN=no` en `app.env` (ver [Login](#login)).
