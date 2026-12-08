@@ -125,8 +125,19 @@ Después, `npm run lint`, `npm run typecheck` y `npm test` muestran si quedó al
   - **Para ver la historia de una fila:** `SELECT fecha, accion, antes, despues FROM historial_cambios WHERE tabla = 'notas' AND registro_id = '3' ORDER BY id;`
   - **`usuarios` y `sesiones` no se conectan:** el historial guardaría una copia del hash de cada contraseña, y las sesiones cambian todo el tiempo.
 - **El SQL de cada recurso** va en `server/src/models/`, siempre con parámetros (`$1`, `$2`...) y nunca armando el texto con los datos.
-- **Para conectarte con un cliente como DBeaver** mientras corre `npm run dev`: `localhost:5432`, con usuario y base `app`. La contraseña está en `secrets/db_password.txt`.
+- **Para conectarte con un cliente como DBeaver** mientras corre `npm run dev`: `localhost:5432`, con usuario y base `app`. La contraseña está en `secrets/db_password.txt`. Si le diste a la app otro puerto con `DB_PUERTO_PC`, es ese (ver [Si el puerto 5432 está ocupado](#si-el-puerto-5432-está-ocupado)).
 - **Los tests** usan siempre la base `app_test`, nunca la de desarrollo.
+
+### Si el puerto 5432 está ocupado
+
+La base de desarrollo se publica en tu PC en el puerto 5432, solo para DBeaver. Si otra app tiene su base levantada en ese puerto, o hay un Postgres instalado en la PC, `npm run dev` y `npm test` no arrancan: Docker dice «port is already allocated».
+
+Para eso, cada app puede usar su propio puerto, con la variable `DB_PUERTO_PC` (si no está, es el 5432):
+
+- **Para que quede:** creá en la raíz del proyecto un archivo `.env`, que git ignora, con la línea `DB_PUERTO_PC=5433` (un número distinto para cada app). Docker Compose lo lee solo, en cada comando.
+- **Para una sola vez:** en Git Bash, `DB_PUERTO_PC=5433 npm run dev`; en PowerShell, `$env:DB_PUERTO_PC=5433` y después `npm run dev`.
+
+Es solo el puerto de tu PC, el que va en DBeaver: adentro de Docker la app sigue llegando a la base en `db:5432`, y la CI y la Pi no lo usan.
 
 ## Secretos
 
@@ -288,6 +299,7 @@ La app ve que las migraciones ya están aplicadas y sigue como estaba. Después,
 - **No corras `npm install` en Windows.** Las dependencias se instalan en el contenedor, que es Linux, y mezclarlas rompe el proyecto. Para agregar una, por ejemplo al front:
   `docker compose run --rm --no-deps dev npm install <paquete> -w web`
 - **`npm test` usa las dependencias que instala `npm run dev`:** la primera vez, levantá `npm run dev` antes.
+- **Si `npm run dev` o `npm test` dicen «port is already allocated»** por el 5432, otra app tiene su base levantada: ver [Si el puerto 5432 está ocupado](#si-el-puerto-5432-está-ocupado).
 - **En desarrollo, si la página carga antes de que arranque el server,** Vite muestra un `ECONNREFUSED` en el log. Se arregla recargando.
 - **Si cambiás `app.env`,** reiniciá `npm run dev`.
 - **En Windows, `npm run lint` tarda unos 45 segundos,** por la carpeta compartida con Docker. En la CI tarda unos 5.

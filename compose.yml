@@ -19,8 +19,11 @@ services:
     volumes:
       - db_data:/var/lib/postgresql/data
     ports:
-      # Solo desde tu PC, para conectarte con un cliente como DBeaver
-      - "127.0.0.1:5432:5432"
+      # Solo desde tu PC, para conectarte con un cliente como DBeaver. El puerto de la PC
+      # sale de DB_PUERTO_PC, y si no está, es el 5432. Si otra app ya tiene su base en el
+      # 5432, poné otro en el archivo .env de esta carpeta (git lo ignora): DB_PUERTO_PC=5433.
+      # Adentro de Docker no cambia nada: la app llega siempre a db:5432.
+      - "127.0.0.1:${DB_PUERTO_PC:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app -d app"]
       interval: 2s
