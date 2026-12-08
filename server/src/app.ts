@@ -36,16 +36,24 @@ export const crearApp = ({ login = config.LOGIN } = {}) => {
   app.use(`${config.BASE_PATH}/api/health`, healthRouter)
 
   if (login) {
-    // Se lee la sesión, se atienden login, logout y sesion, y desde ahí toda la API
-    // pide sesión: una ruta nueva nace protegida.
+    // Se lee la sesión y se atienden login, logout y sesion
     app.use(`${config.BASE_PATH}/api`, middleware.sesionExtractor)
     app.use(`${config.BASE_PATH}/api`, loginRouter)
-    app.use(`${config.BASE_PATH}/api`, middleware.requerirSesion)
   } else {
     // Sin login la app anda abierta. El front pregunta igual, para saber que no tiene que pedir usuario.
     app.get(`${config.BASE_PATH}/api/sesion`, (_request, response) => {
       response.json({ login: false, usuario: null })
     })
+  }
+
+  // Las rutas públicas van acá: se usan sin sesión aunque haya login, y si alguien entró,
+  // tienen igual su usuario en request.usuario. Por ejemplo, la API de una página pública
+  // de resultados:
+  //   app.use(`${config.BASE_PATH}/api/resultados`, resultadosRouter)
+
+  if (login) {
+    // Desde acá, toda la API pide sesión: una ruta nueva nace protegida
+    app.use(`${config.BASE_PATH}/api`, middleware.requerirSesion)
   }
 
   app.use(`${config.BASE_PATH}/api/notas`, notasRouter)

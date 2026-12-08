@@ -1,4 +1,4 @@
-import { pool } from '../utils/db.ts'
+import { esRepetido, pool } from '../utils/db.ts'
 
 export type Rol = 'admin' | 'usuario'
 
@@ -61,8 +61,7 @@ const create = async (usuario: UsuarioInput): Promise<Usuario> => {
     )
     return result.rows[0] as Usuario
   } catch (error) {
-    // 23505 es el código de Postgres para un valor repetido en una columna UNIQUE
-    if (error instanceof Error && 'code' in error && error.code === '23505') {
+    if (esRepetido(error, 'usuarios_username_key')) {
       throw new Error(`el usuario ${username} ya existe`, { cause: error })
     }
     throw error

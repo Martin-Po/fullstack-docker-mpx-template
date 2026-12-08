@@ -127,6 +127,7 @@ Después, `npm run lint`, `npm run typecheck` y `npm test` muestran si quedó al
 - **El SQL de cada recurso** va en `server/src/models/`, siempre con parámetros (`$1`, `$2`...) y nunca armando el texto con los datos.
 - **Para conectarte con un cliente como DBeaver** mientras corre `npm run dev`: `localhost:5432`, con usuario y base `app`. La contraseña está en `secrets/db_password.txt`. Si le diste a la app otro puerto con `DB_PUERTO_PC`, es ese (ver [Si el puerto 5432 está ocupado](#si-el-puerto-5432-está-ocupado)).
 - **Los tests** usan siempre la base `app_test`, nunca la de desarrollo.
+- **Un valor repetido:** si un `INSERT` o un `UPDATE` choca con una columna `UNIQUE`, `esRepetido(error)` de `server/src/utils/db.ts` lo reconoce, para responder con un mensaje claro en vez de un error 500. Con el nombre de la restricción, `esRepetido(error, 'usuarios_username_key')`, solo si fue en esa. Así lo usa `create` en `server/src/models/usuarios.ts`.
 
 ### Si el puerto 5432 está ocupado
 
@@ -200,7 +201,7 @@ La API es `/<nombre>/api/usuarios` (`server/src/controllers/usuarios.ts`), con `
 
 ### Qué queda protegido
 
-Con login, **toda la API pide sesión**, salvo `/<nombre>/api/health` (lo consulta Docker) y el login mismo. Una ruta nueva nace protegida: no hay que acordarse de protegerla.
+Con login, **toda la API pide sesión**, salvo `/<nombre>/api/health` (lo consulta Docker), el login mismo y las rutas que se monten como públicas a propósito (ver [Páginas públicas con login](#páginas-públicas-con-login)). Una ruta nueva nace protegida: no hay que acordarse de protegerla.
 
 - **En el server,** cada pedido con sesión trae el usuario en `request.usuario` (username, nombre, apellido y rol).
 - **Para una ruta solo de admins,** agregá `middleware.soloAdmin`:
@@ -208,6 +209,22 @@ Con login, **toda la API pide sesión**, salvo `/<nombre>/api/health` (lo consul
   notasRouter.delete('/:id', middleware.soloAdmin, async (request, response) => { ... })
   ```
 - **En el front,** `useSesion()` da `usuario` y `salir()`. La página en sí (HTML, JavaScript) se sirve a cualquiera: no tiene datos, los datos vienen de la API.
+
+### Páginas públicas con login
+
+A veces una parte de la app tiene que verse sin entrar, aunque el resto pida login: por ejemplo, una página pública de resultados. Se hace en dos lugares, y los dos hacen falta:
+
+- **La API, en `server/src/app.ts`:** el router se monta donde dice «Las rutas públicas van acá», después del login y antes de `middleware.requerirSesion`. Todo lo que se monta antes de `requerirSesion` se usa sin sesión; lo que va después, no.
+  ```ts
+  app.use(`${config.BASE_PATH}/api/resultados`, resultadosRouter)
+  ```
+  Si alguien entró, la ruta igual tiene su usuario en `request.usuario`: puede mostrar algo más a los que entraron, o frenar alguna acción con un 401 si no hay usuario.
+- **La página, en `web/src/App.tsx`:** la ruta se declara fuera de `<Route element={<ConUsuario />}>`, que es el que muestra el formulario para entrar a quien no tiene sesión.
+  ```tsx
+  <Route path="/resultados" element={<Resultados />} />
+  ```
+
+Ojo con lo que devuelven esas rutas: lo ve cualquiera que tenga el link. Y en la Pi, si la app tiene clave de Nginx, desde afuera de casa se pide igual (ver [En la Pi: la clave de Nginx](#en-la-pi-la-clave-de-nginx)).
 
 ### `http` y `https`
 

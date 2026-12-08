@@ -1,4 +1,4 @@
-import { Link as RouterLink, Route, Routes } from 'react-router'
+import { Link as RouterLink, Outlet, Route, Routes } from 'react-router'
 import { CircularProgress, Link, Typography } from '@mui/material'
 import Notas from './components/Notas.tsx'
 import LoginForm from './components/LoginForm.tsx'
@@ -9,35 +9,44 @@ import { useAlert } from './context/AlertContext.tsx'
 import { useSesion } from './context/SesionContext.tsx'
 import { AlertBox } from './utils/AlertBox.tsx'
 
+// Las páginas que piden usuario: con login y sin sesión, el formulario para entrar
+// reemplaza a la que se pidió. Si no, muestra la página (Outlet).
+const ConUsuario = () => {
+  const { loginActivo, usuario } = useSesion()
+  return loginActivo && !usuario ? <LoginForm /> : <Outlet />
+}
+
 const App = () => {
   const { alert, hideAlert } = useAlert()
-  const { cargando, loginActivo, usuario } = useSesion()
+  const { cargando, usuario } = useSesion()
   const esAdmin = usuario?.rol === 'admin'
 
   return (
     <HomeStructure>
-      {/* Hasta que el server dice si hay sesión no se muestra nada, así el login no aparece de golpe.
-          Con login y sin sesión, el formulario reemplaza a todas las páginas. */}
+      {/* Hasta que el server dice si hay sesión no se muestra nada, así el login no aparece de golpe */}
       {cargando ? (
         <CircularProgress aria-label="Cargando" />
-      ) : loginActivo && !usuario ? (
-        <LoginForm />
       ) : (
         <Routes>
-          <Route path="/" element={<Notas />} />
-          {/* Solo para el admin: para los demás, la ruta no existe */}
-          {esAdmin && <Route path="/usuarios" element={<Usuarios />} />}
-          <Route
-            path="*"
-            element={
-              <Typography>
-                Página no encontrada.{' '}
-                <Link component={RouterLink} to="/">
-                  Volver al inicio
-                </Link>
-              </Typography>
-            }
-          />
+          {/* Las páginas públicas van acá, fuera de ConUsuario: se ven sin entrar aunque haya login.
+              Por ejemplo: <Route path="/resultados" element={<Resultados />} />. Su API también
+              tiene que ser pública (ver server/src/app.ts). */}
+          <Route element={<ConUsuario />}>
+            <Route path="/" element={<Notas />} />
+            {/* Solo para el admin: para los demás, la ruta no existe */}
+            {esAdmin && <Route path="/usuarios" element={<Usuarios />} />}
+            <Route
+              path="*"
+              element={
+                <Typography>
+                  Página no encontrada.{' '}
+                  <Link component={RouterLink} to="/">
+                    Volver al inicio
+                  </Link>
+                </Typography>
+              }
+            />
+          </Route>
         </Routes>
       )}
 

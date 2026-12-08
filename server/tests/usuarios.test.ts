@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeEach, afterAll } from 'vitest'
 import usuarios from '../src/models/usuarios.ts'
 import type { Rol, UsuarioInput } from '../src/models/usuarios.ts'
-import { pool } from '../src/utils/db.ts'
+import { esRepetido, pool } from '../src/utils/db.ts'
 
 // Cada test arranca con la tabla vacía. CASCADE: también vacía sesiones, que depende de usuarios.
 beforeEach(async () => {
@@ -44,6 +44,30 @@ describe('create', () => {
 
     const { rows } = await pool.query('SELECT COUNT(*)::int AS cantidad FROM usuarios')
     expect(rows[0].cantidad).toBe(0)
+  })
+})
+
+describe('esRepetido', () => {
+  // El error tal como lo tira pg, sin pasar por el modelo
+  const insertar = (username: string) =>
+    pool
+      .query("INSERT INTO usuarios (username, nombre, password_hash) VALUES ($1, 'Ana', 'hash-de-prueba')", [username])
+      .catch((error: unknown) => error)
+
+  test('reconoce un valor repetido y, si se le pide, en qué restricción', async () => {
+    await crear('ana')
+    const error = await insertar('ana')
+
+    expect(esRepetido(error)).toBe(true)
+    expect(esRepetido(error, 'usuarios_username_key')).toBe(true)
+    expect(esRepetido(error, 'otra_restriccion')).toBe(false)
+  })
+
+  test('otros errores no son un valor repetido', async () => {
+    // Un CHECK que no se cumple es otro código (23514)
+    expect(esRepetido(await insertar('a b'))).toBe(false)
+    expect(esRepetido(new Error('otra cosa'))).toBe(false)
+    expect(esRepetido(undefined)).toBe(false)
   })
 })
 

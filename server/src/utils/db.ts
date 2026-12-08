@@ -40,4 +40,15 @@ const waitForDb = async (retries = 10, delay = 3000) => {
   }
 }
 
-export { pool, waitForDb }
+// Si una consulta falló por un valor repetido en una columna UNIQUE (23505 es el código
+// de Postgres). Con restriccion, solo si fue en esa: por ejemplo 'usuarios_username_key'
+// (Postgres la llama <tabla>_<columna>_key si no se le da otro nombre).
+// Uso: catch (error) { if (esRepetido(error)) throw new Error('ya existe', { cause: error }) }
+const esRepetido = (error: unknown, restriccion?: string) =>
+  typeof error === 'object' &&
+  error !== null &&
+  'code' in error &&
+  error.code === '23505' &&
+  (restriccion === undefined || ('constraint' in error && error.constraint === restriccion))
+
+export { pool, waitForDb, esRepetido }
