@@ -4,6 +4,7 @@ import middleware from './utils/middleware.ts'
 import healthRouter from './controllers/health.ts'
 import loginRouter from './controllers/login.ts'
 import notasRouter from './controllers/notas.ts'
+import usuariosRouter from './controllers/usuarios.ts'
 import frontRouter from './controllers/front.ts'
 
 // Arma la app. login dice si usa el login propio: por defecto, lo que diga LOGIN en
@@ -35,6 +36,8 @@ export const crearApp = ({ login = config.LOGIN } = {}) => {
   }
 
   app.use(`${config.BASE_PATH}/api/notas`, notasRouter)
+  // Los usuarios de la app: solo el admin. Sin login no hay admin, así que nadie entra.
+  app.use(`${config.BASE_PATH}/api/usuarios`, middleware.soloAdmin, usuariosRouter)
   // Cualquier otra ruta de la API no existe: 404 en JSON, nunca la página del front
   app.use(`${config.BASE_PATH}/api`, middleware.unknownEndpoint)
 

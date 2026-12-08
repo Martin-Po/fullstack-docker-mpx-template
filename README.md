@@ -10,7 +10,7 @@ Cada app vive bajo su propia ruta (`/demo/`, `/otra-app/`...) y se publica sola 
 - **Tests:** Vitest. Los del server corren contra un Postgres de prueba; los del front, con Testing Library.
 - **Calidad:** ESLint, chequeo de tipos y una CI en GitHub Actions.
 - **Producción:** cada push a `main` que pasa los tests se publica solo en la Pi, que arma la imagen allá mismo. Si una app crece, `vps/` la lleva a un VPS propio.
-- **Login opcional:** usuarios propios de la app, sesión en una cookie y pantalla para entrar. Se activa o se apaga con `LOGIN` en `app.env`.
+- **Login opcional:** usuarios propios de la app, sesión en una cookie, pantalla para entrar y una pantalla para que el admin maneje los usuarios. Se activa o se apaga con `LOGIN` en `app.env`.
 - **Ejemplo:** el módulo `notas`, completo de punta a punta, para usar de molde o borrar.
 
 ## Qué necesitás en la PC
@@ -60,7 +60,8 @@ server/
   src/index.ts        arranque: espera la base, migra y recién ahí atiende pedidos
   src/app.ts          Express: rutas, login, front compilado y manejo de errores
   src/usuarios-cli.ts el comando para administrar los usuarios del login
-  src/controllers/    las rutas de cada recurso (login.ts: entrar, salir y la sesión)
+  src/controllers/    las rutas de cada recurso (login.ts: entrar, salir y la sesión;
+                      usuarios.ts: la pantalla de usuarios del admin)
   src/models/         el SQL de cada recurso (usuarios.ts y sesiones.ts: el login)
   src/utils/          configuración, base, logger, middleware, migrador, contraseñas,
                       cookie de sesión y límite de intentos
@@ -74,7 +75,8 @@ web/
   src/main.tsx        tema, avisos y router
   src/App.tsx         las páginas de la app
   src/theme.ts        colores, fuente y modo oscuro
-  src/components/     pantallas y piezas de la interfaz (LoginForm.tsx: la pantalla para entrar)
+  src/components/     pantallas y piezas de la interfaz (LoginForm.tsx: la pantalla para entrar;
+                      Usuarios.tsx: la de usuarios, para el admin)
   src/services/       las llamadas a la API, con axios
   src/context/        el aviso global (useAlert) y la sesión (useSesion)
   src/tests/
@@ -135,11 +137,11 @@ Después, `npm run lint`, `npm run typecheck` y `npm test` muestran si quedó al
 
 ## Login
 
-Con `LOGIN=si` en `app.env`, que es el valor que trae, la app tiene usuarios propios: pide usuario y contraseña antes de mostrar cualquier página, y en la barra el nombre de quien entró abre el menú de la cuenta, con «Cambiar contraseña» y «Salir». Con `LOGIN=no`, la app anda abierta, sin pedir nada, como si el login no existiera; las tablas se crean igual y quedan vacías.
+Con `LOGIN=si` en `app.env`, que es el valor que trae, la app tiene usuarios propios: pide usuario y contraseña antes de mostrar cualquier página, y en la barra el nombre de quien entró abre el menú de la cuenta, con «Cambiar contraseña» y «Salir», y para un admin también «Usuarios». Con `LOGIN=no`, la app anda abierta, sin pedir nada, como si el login no existiera; las tablas se crean igual y quedan vacías.
 
 ### Los usuarios
 
-No hay registro abierto ni usuarios de fábrica: se crean con el comando de usuarios. La contraseña se pide dos veces, sin mostrarla, y nunca va escrita en el comando (así no queda en el historial). Tiene que tener al menos 8 caracteres.
+No hay registro abierto ni usuarios de fábrica: el primer admin se crea con el comando de usuarios, y después un admin puede manejar el resto desde la app (ver [La pantalla de usuarios](#la-pantalla-de-usuarios)). En el comando, la contraseña se pide dos veces, sin mostrarla, y nunca va escrita en el comando (así no queda en el historial). Tiene que tener al menos 8 caracteres.
 
 | Acción | Qué hace |
 | --- | --- |
@@ -158,6 +160,18 @@ Dónde se corre:
 El usuario se escribe siempre en minúscula: «Ana» y «ana» son el mismo. Lleva de 3 a 50 caracteres: letras sin acento, números, punto, guion o guion bajo.
 
 Para pedir la contraseña sin mostrarla, el comando necesita una terminal de verdad. Si en Git Bash dice «the input device is not a TTY», corrélo en PowerShell o en Windows Terminal.
+
+### La pantalla de usuarios
+
+Un admin tiene «Usuarios» en el menú de la cuenta: lo mismo que el comando, desde la app (también desde el celular).
+
+- **La lista:** todos los usuarios, con su rol y si están de baja.
+- **Crear usuario:** con su usuario, nombre, apellido, si es admin y una contraseña que escribe el admin. La contraseña se ve mientras se escribe, para poder dictarla o copiarla sin errores; el usuario después la cambia desde el menú de su cuenta.
+- **Contraseña nueva,** para el que se olvidó la suya: se le cierran las sesiones abiertas y entra con la nueva.
+- **Dar de baja** (con confirmación) **y de alta,** igual que el comando.
+- **Su propio usuario no se toca desde acá:** su contraseña la cambia desde el menú de la cuenta, que pide la actual, y no se puede dar de baja a sí mismo, así la app no se queda sin admin por error.
+
+La API es `/<nombre>/api/usuarios` (`server/src/controllers/usuarios.ts`), con `middleware.soloAdmin`: a cualquier otro usuario le responde 403. Con `LOGIN=no` no hay admin, así que no le responde a nadie.
 
 ### Cómo funciona
 

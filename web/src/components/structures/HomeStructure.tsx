@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
+import { Link as RouterLink } from 'react-router'
 import { AppBar, Box, Button, Container, ListItemIcon, Menu, MenuItem, Toolbar, Typography } from '@mui/material'
 import AccountCircleIcon from '@mui/icons-material/AccountCircle'
+import GroupIcon from '@mui/icons-material/Group'
 import KeyIcon from '@mui/icons-material/Key'
 import LogoutIcon from '@mui/icons-material/Logout'
 import ColorModeSelect from '../ColorModeSelect.tsx'
@@ -10,7 +12,7 @@ import { useSesion } from '../../context/SesionContext.tsx'
 // Estructura común de todas las páginas: la barra de arriba y el contenido centrado
 export const HomeStructure = ({ children }: { children: ReactNode }) => {
   const { usuario, salir } = useSesion()
-  // El menú de la cuenta (cambiar contraseña y salir) se abre desde el nombre
+  // El menú de la cuenta (los usuarios para el admin, cambiar contraseña y salir) se abre desde el nombre
   const [anclaCuenta, setAnclaCuenta] = useState<HTMLElement | null>(null)
   const [cambiandoClave, setCambiandoClave] = useState(false)
 
@@ -38,6 +40,15 @@ export const HomeStructure = ({ children }: { children: ReactNode }) => {
                 </Box>
               </Button>
               <Menu anchorEl={anclaCuenta} open={anclaCuenta !== null} onClose={() => setAnclaCuenta(null)}>
+                {/* La pantalla de usuarios, solo para el admin */}
+                {usuario.rol === 'admin' && (
+                  <MenuItem component={RouterLink} to="/usuarios" onClick={() => setAnclaCuenta(null)}>
+                    <ListItemIcon>
+                      <GroupIcon fontSize="small" />
+                    </ListItemIcon>
+                    Usuarios
+                  </MenuItem>
+                )}
                 <MenuItem
                   onClick={() => {
                     setAnclaCuenta(null)

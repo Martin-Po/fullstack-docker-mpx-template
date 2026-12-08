@@ -2,6 +2,7 @@ import { Link as RouterLink, Route, Routes } from 'react-router'
 import { CircularProgress, Link, Typography } from '@mui/material'
 import Notas from './components/Notas.tsx'
 import LoginForm from './components/LoginForm.tsx'
+import Usuarios from './components/Usuarios.tsx'
 import { HomeStructure } from './components/structures/HomeStructure.tsx'
 import { useAlert } from './context/AlertContext.tsx'
 import { useSesion } from './context/SesionContext.tsx'
@@ -10,6 +11,7 @@ import { AlertBox } from './utils/AlertBox.tsx'
 const App = () => {
   const { alert, hideAlert } = useAlert()
   const { cargando, loginActivo, usuario } = useSesion()
+  const esAdmin = usuario?.rol === 'admin'
 
   return (
     <HomeStructure>
@@ -22,6 +24,8 @@ const App = () => {
       ) : (
         <Routes>
           <Route path="/" element={<Notas />} />
+          {/* Solo para el admin: para los demás, la ruta no existe */}
+          {esAdmin && <Route path="/usuarios" element={<Usuarios />} />}
           <Route
             path="*"
             element={
