@@ -25,11 +25,14 @@ export const SesionProvider = ({ children }: { children: ReactNode }) => {
   const [usuario, setUsuario] = useState<Usuario | null>(null)
   const { showAlert } = useAlert()
 
-  // El interceptor de abajo necesita saber si había alguien adentro, sin registrarse de nuevo cada vez
-  const usuarioRef = useRef(usuario)
-  useEffect(() => {
-    usuarioRef.current = usuario
-  }, [usuario])
+  // El interceptor de abajo necesita saber si había alguien adentro, sin registrarse de nuevo cada vez.
+  // Por eso el usuario se cambia siempre con cambiarUsuario, que lo anota también acá en el momento.
+  // Con un useEffect se anotaría después de dibujar, y un 401 que llegara justo antes no lo vería.
+  const usuarioRef = useRef<Usuario | null>(null)
+  const cambiarUsuario = useCallback((nuevo: Usuario | null) => {
+    usuarioRef.current = nuevo
+    setUsuario(nuevo)
+  }, [])
 
   // Al abrir la app: ¿usa login? ¿quién entró?
   useEffect(() => {
@@ -37,11 +40,11 @@ export const SesionProvider = ({ children }: { children: ReactNode }) => {
       .getEstado()
       .then(estado => {
         setLoginActivo(estado.login)
-        setUsuario(estado.usuario)
+        cambiarUsuario(estado.usuario)
       })
       .catch(error => showAlert({ error }))
       .finally(() => setCargando(false))
-  }, [showAlert])
+  }, [showAlert, cambiarUsuario])
 
   // Si la sesión vence mientras se usa la app, el próximo pedido a la API vuelve con 401:
   // se vuelve al login. El 401 del login mismo (contraseña mala) lo maneja el formulario.
@@ -51,27 +54,27 @@ export const SesionProvider = ({ children }: { children: ReactNode }) => {
         if (usuarioRef.current) {
           showAlert({ message: 'Tu sesión venció: volvé a entrar', severity: 'warning' })
         }
-        setUsuario(null)
+        cambiarUsuario(null)
       }
       // El error sigue su camino: quien hizo el pedido también se entera
       throw error
     })
     return () => axios.interceptors.response.eject(id)
-  }, [showAlert])
+  }, [showAlert, cambiarUsuario])
 
   const entrar = useCallback(async (username: string, password: string) => {
-    setUsuario(await sesionService.login(username, password))
-  }, [])
+    cambiarUsuario(await sesionService.login(username, password))
+  }, [cambiarUsuario])
 
   // Avisa al server, que cierra la sesión de este dispositivo. Si falla, sigue adentro y lo avisa.
   const salir = useCallback(async () => {
     try {
       await sesionService.logout()
-      setUsuario(null)
+      cambiarUsuario(null)
     } catch (error) {
       showAlert({ error })
     }
-  }, [showAlert])
+  }, [showAlert, cambiarUsuario])
 
   return (
     <SesionContext.Provider value={{ cargando, loginActivo, usuario, entrar, salir }}>
