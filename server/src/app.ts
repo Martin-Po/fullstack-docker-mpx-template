@@ -5,7 +5,7 @@ import healthRouter from './controllers/health.ts'
 import loginRouter from './controllers/login.ts'
 import notasRouter from './controllers/notas.ts'
 import usuariosRouter from './controllers/usuarios.ts'
-import frontRouter from './controllers/front.ts'
+import frontRouter, { versionDelFront } from './controllers/front.ts'
 
 // Arma la app. login dice si usa el login propio: por defecto, lo que diga LOGIN en
 // app.env. Los tests eligen uno u otro.
@@ -14,6 +14,19 @@ export const crearApp = ({ login = config.LOGIN } = {}) => {
 
   // No anunciar que es Express en cada respuesta
   app.disable('x-powered-by')
+
+  // Cada respuesta de la API lleva la versión del front que sirve este server. Después de
+  // un deploy cambia, y el front que quedó abierto avisa que hay una nueva (ver
+  // web/src/components/NuevaVersion.tsx). Se calcula una vez, al arrancar. En desarrollo
+  // el front lo sirve Vite y no hay versión. El front está en el mismo origen, así que
+  // puede leer el header sin configurar nada más.
+  const version = config.NODE_ENV !== 'development' ? versionDelFront() : undefined
+  if (version) {
+    app.use(`${config.BASE_PATH}/api`, (_request, response, next) => {
+      response.set('X-Version', version)
+      next()
+    })
+  }
 
   app.use(express.json())
   app.use(middleware.requestLogger)

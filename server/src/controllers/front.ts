@@ -1,3 +1,5 @@
+import crypto from 'node:crypto'
+import fs from 'node:fs'
 import path from 'node:path'
 import express from 'express'
 import config from '../utils/config.ts'
@@ -30,5 +32,17 @@ frontRouter.get('/{*splat}', (_request, response) => {
   response.set('Cache-Control', 'no-cache')
   response.sendFile(path.join(config.WEB_DIST, 'index.html'))
 })
+
+// La versión del front compilado: el comienzo del hash de su index.html. Cambia con cada
+// build, porque Vite pone ahí los nombres de los assets, que llevan su propio hash.
+// Devuelve undefined si no hay front compilado.
+export const versionDelFront = (carpeta = config.WEB_DIST): string | undefined => {
+  try {
+    const html = fs.readFileSync(path.join(carpeta, 'index.html'))
+    return crypto.createHash('sha256').update(html).digest('hex').slice(0, 12)
+  } catch {
+    return undefined
+  }
+}
 
 export default frontRouter

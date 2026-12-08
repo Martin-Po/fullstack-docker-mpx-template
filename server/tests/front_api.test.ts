@@ -1,6 +1,10 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { describe, test, expect } from 'vitest'
 import supertest from 'supertest'
 import { crearApp } from '../src/app.ts'
+import { versionDelFront } from '../src/controllers/front.ts'
 import config from '../src/utils/config.ts'
 
 // Usa el front de prueba de tests/fixtures/web (ver vitest.config.ts).
@@ -61,5 +65,47 @@ describe('front compilado', () => {
       .expect('Content-Type', /application\/json/)
 
     expect(response.body.error).toBe('unknown endpoint')
+  })
+})
+
+describe('versión del front', () => {
+  test('es el comienzo del hash de index.html: cambia solo si cambia index.html', () => {
+    const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), 'front-'))
+    try {
+      const html = path.join(carpeta, 'index.html')
+      fs.writeFileSync(html, '<script src="/demo/assets/index-aaa.js"></script>')
+      const primera = versionDelFront(carpeta)
+      expect(primera).toMatch(/^[0-9a-f]{12}$/)
+      expect(versionDelFront(carpeta)).toBe(primera)
+
+      // Otro build: Vite cambia el nombre de los assets
+      fs.writeFileSync(html, '<script src="/demo/assets/index-bbb.js"></script>')
+      expect(versionDelFront(carpeta)).not.toBe(primera)
+    } finally {
+      fs.rmSync(carpeta, { recursive: true })
+    }
+  })
+
+  test('sin front compilado no hay versión', () => {
+    expect(versionDelFront(path.join(os.tmpdir(), 'no-existe'))).toBeUndefined()
+  })
+
+  test('cada respuesta de la API la lleva en X-Version, también las de error', async () => {
+    const version = versionDelFront()
+    expect(version).toMatch(/^[0-9a-f]{12}$/)
+
+    const sesion = await api.get(`${base}/api/sesion`).expect(200)
+    expect(sesion.get('X-Version')).toBe(version)
+    const noExiste = await api.get(`${base}/api/no-existe`).expect(404)
+    expect(noExiste.get('X-Version')).toBe(version)
+
+    // Con login y sin sesión también: así se entera aunque la sesión haya vencido
+    const conLogin = await supertest(crearApp({ login: true })).get(`${base}/api/notas`).expect(401)
+    expect(conLogin.get('X-Version')).toBe(version)
+  })
+
+  test('la página no la lleva: es solo para la API', async () => {
+    const response = await api.get(`${base}/`).expect(200)
+    expect(response.get('X-Version')).toBeUndefined()
   })
 })

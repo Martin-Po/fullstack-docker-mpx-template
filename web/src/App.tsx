@@ -2,6 +2,7 @@ import { Link as RouterLink, Route, Routes } from 'react-router'
 import { CircularProgress, Link, Typography } from '@mui/material'
 import Notas from './components/Notas.tsx'
 import LoginForm from './components/LoginForm.tsx'
+import NuevaVersion from './components/NuevaVersion.tsx'
 import Usuarios from './components/Usuarios.tsx'
 import { HomeStructure } from './components/structures/HomeStructure.tsx'
 import { useAlert } from './context/AlertContext.tsx'
@@ -50,6 +51,9 @@ const App = () => {
           onClose={hideAlert}
         />
       )}
+
+      {/* El aviso de que hay una versión nueva de la app, después de un deploy */}
+      <NuevaVersion />
     </HomeStructure>
   )
 }

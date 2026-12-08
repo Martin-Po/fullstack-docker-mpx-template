@@ -9,7 +9,7 @@ Cada app vive bajo su propia ruta (`/demo/`, `/otra-app/`...) y se publica sola 
 - **Front:** React 19, Vite 8, MUI 9 con modo claro, oscuro y del sistema, React Router y axios.
 - **Tests:** Vitest. Los del server corren contra un Postgres de prueba; los del front, con Testing Library.
 - **Calidad:** ESLint, chequeo de tipos y una CI en GitHub Actions que también compila la app.
-- **Producción:** cada push a `main` que pasa los tests se publica solo en la Pi, que arma la imagen allá mismo. Si una app crece, `vps/` la lleva a un VPS propio.
+- **Producción:** cada push a `main` que pasa los tests se publica solo en la Pi, que arma la imagen allá mismo, y las pestañas que quedaron abiertas avisan que hay una versión nueva. Si una app crece, `vps/` la lleva a un VPS propio.
 - **Login opcional:** usuarios propios de la app, sesión en una cookie, pantalla para entrar y una pantalla para que el admin maneje los usuarios. Se activa o se apaga con `LOGIN` en `app.env`.
 - **Ejemplo:** el módulo `notas`, completo de punta a punta, para usar de molde o borrar.
 
@@ -236,6 +236,10 @@ Para cambiarlo en una app que ya existe: `~/infra/bin/clave-nginx <nombre> si|no
 - **En la Pi:** cada 2 minutos se fija si `deploy` cambió. Si cambió, arma la imagen nueva mientras sigue corriendo la anterior y recién ahí reemplaza el contenedor. Unos minutos después del push, el cambio está en `/<nombre>/`.
 - **Si la versión nueva falla:** si no compila, la Pi sigue con la anterior; si no arranca, vuelve sola a la anterior. Ese commit no se reintenta: se arregla con otro push.
 - **Para volver a una versión anterior:** `git revert` del cambio en `main` y push.
+- **Aviso de versión nueva:** después de un deploy, una pestaña que quedó abierta (sobre todo en el celular) sigue con el JavaScript viejo hasta que se recarga. Por eso:
+  - **El server** manda en cada respuesta de la API la versión del front que sirve, en el header `X-Version`: el comienzo del hash del `index.html` compilado, que cambia con cada build porque lleva los nombres de los assets. La calcula al arrancar. En desarrollo no hay front compilado, así que no hay versión.
+  - **El front** (`web/src/components/NuevaVersion.tsx`) se acuerda de la primera versión que ve. Si una respuesta trae otra, muestra abajo «Hay una versión nueva de la app.» con un botón «Recargar». No bloquea nada y queda hasta que se recarga.
+  - **Al volver a la pestaña** (por ejemplo, al desbloquear el celular), pregunta una vez, con el health, así se entera sin tener que tocar nada.
 - **Antes de pushear un cambio grande,** `npm run prod` levanta en la PC la misma imagen que va a correr en la Pi, contra la base de desarrollo.
 
 ## Llevar la app a un VPS
