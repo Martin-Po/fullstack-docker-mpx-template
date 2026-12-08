@@ -133,7 +133,7 @@ Después, `npm run lint`, `npm run typecheck` y `npm test` muestran si quedó al
 
 La base de desarrollo se publica en tu PC en el puerto 5432, solo para DBeaver. Si otra app tiene su base levantada en ese puerto, o hay un Postgres instalado en la PC, `npm run dev` y `npm test` no arrancan: Docker dice «port is already allocated».
 
-Para eso, cada app puede usar su propio puerto, con la variable `DB_PUERTO_PC` (si no está, es el 5432):
+Para evitarlo, cada app puede usar su propio puerto, con la variable `DB_PUERTO_PC` (si no está, es el 5432):
 
 - **Para que quede:** creá en la raíz del proyecto un archivo `.env`, que git ignora, con la línea `DB_PUERTO_PC=5433` (un número distinto para cada app). Docker Compose lo lee solo, en cada comando.
 - **Para una sola vez:** en Git Bash, `DB_PUERTO_PC=5433 npm run dev`; en PowerShell, `$env:DB_PUERTO_PC=5433` y después `npm run dev`.
@@ -153,7 +153,7 @@ Con `LOGIN=si` en `app.env`, que es el valor que trae, la app tiene usuarios pro
 
 ### Los usuarios
 
-No hay registro abierto ni usuarios de fábrica: el primer admin se crea con el comando de usuarios, y después un admin puede manejar el resto desde la app (ver [La pantalla de usuarios](#la-pantalla-de-usuarios)). En el comando, la contraseña se pide dos veces, sin mostrarla, y nunca va escrita en el comando (así no queda en el historial). Tiene que tener al menos 8 caracteres.
+No hay registro abierto ni usuarios de fábrica: el primer admin se crea con el comando de usuarios, y después un admin puede manejar el resto desde la app (ver [La pantalla de usuarios](#la-pantalla-de-usuarios)). El comando pide la contraseña dos veces, sin mostrarla, y nunca va escrita en la línea del comando (así no queda en el historial). Tiene que tener al menos 8 caracteres.
 
 | Acción | Qué hace |
 | --- | --- |
