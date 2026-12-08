@@ -8,7 +8,7 @@ Cada app vive bajo su propia ruta (`/demo/`, `/otra-app/`...) y se publica sola 
 - **Server:** Node 26, Express 5 y TypeScript estricto. SQL escrito a mano con `pg`, migraciones en `.sql`, validación con zod y logs con winston.
 - **Front:** React 19, Vite 8, MUI 9 con modo claro, oscuro y del sistema, React Router y axios.
 - **Tests:** Vitest. Los del server corren contra un Postgres de prueba; los del front, con Testing Library.
-- **Calidad:** ESLint, chequeo de tipos y una CI en GitHub Actions.
+- **Calidad:** ESLint, chequeo de tipos y una CI en GitHub Actions que también compila la app.
 - **Producción:** cada push a `main` que pasa los tests se publica solo en la Pi, que arma la imagen allá mismo. Si una app crece, `vps/` la lleva a un VPS propio.
 - **Login opcional:** usuarios propios de la app, sesión en una cookie, pantalla para entrar y una pantalla para que el admin maneje los usuarios. Se activa o se apaga con `LOGIN` en `app.env`.
 - **Ejemplo:** el módulo `notas`, completo de punta a punta, para usar de molde o borrar.
@@ -231,7 +231,7 @@ Para cambiarlo en una app que ya existe: `~/infra/bin/clave-nginx <nombre> si|no
 
 - **La imagen:** el server sirve la API en `/<nombre>/api/` y el front compilado en `/<nombre>/`. Corre sin root y Docker chequea `/<nombre>/api/health` cada 30 segundos.
 - **La CI** (`.github/workflows/ci.yml`):
-  - En cada push y pull request, corre lint, tipos y tests.
+  - En cada push y pull request, corre lint, tipos y tests, y compila el server y el front igual que el Dockerfile. Así, un error que solo aparece al compilar frena en la CI y no recién en la Pi.
   - En un push a `main`, si todo pasa, mueve la rama `deploy` a ese commit. `deploy` es siempre la última versión que pasó los tests: no la toques a mano.
 - **En la Pi:** cada 2 minutos se fija si `deploy` cambió. Si cambió, arma la imagen nueva mientras sigue corriendo la anterior y recién ahí reemplaza el contenedor. Unos minutos después del push, el cambio está en `/<nombre>/`.
 - **Si la versión nueva falla:** si no compila, la Pi sigue con la anterior; si no arranca, vuelve sola a la anterior. Ese commit no se reintenta: se arregla con otro push.

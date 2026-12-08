@@ -1,4 +1,4 @@
-# CI: en cada push y pull request revisa el código (lint, tipos y tests).
+# CI: en cada push y pull request revisa el código (lint, tipos y tests) y que compile.
 # En un push a main, si todo pasa, mueve la rama deploy a ese commit.
 # La Pi se fija cada 2 minutos si deploy cambió y, si cambió, arma la imagen y la publica.
 
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   check:
-    name: Lint, tipos y tests
+    name: Lint, tipos, tests y build
     runs-on: ubuntu-latest
 
     # Un Postgres solo para los tests, con la misma versión que en la Pi.
@@ -62,6 +62,11 @@ jobs:
 
       - name: Tests
         run: npm test --workspaces
+
+      # Lo mismo que hace el Dockerfile al armar la imagen. Si algo solo falla al compilar
+      # (por ejemplo, un error de Vite), frena acá, antes de mover deploy, y no en la Pi.
+      - name: Build
+        run: npm run build --workspace server && npm run build --workspace web
 
   deploy:
     name: Publicar (rama deploy)
