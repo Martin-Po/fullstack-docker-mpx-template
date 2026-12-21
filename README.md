@@ -79,7 +79,7 @@ web/
                       Usuarios.tsx: la de usuarios, para el admin)
   src/services/       las llamadas a la API, con axios
   src/context/        el aviso global (useAlert) y la sesión (useSesion)
-  src/tests/
+  src/tests/          setup.ts: lo común a todos los tests; espera hasta 3 s a que aparezca algo
 ```
 
 ## Crear una app desde el template
