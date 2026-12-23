@@ -33,5 +33,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/tests/setup.ts'],
+    // Una prueba que llena un formulario entero tarda hasta 4 s; con la máquina cargada, más de 5
+    // (el límite de Vitest) y falla sin estar mal. 15 s deja margen y frena una que se cuelga.
+    testTimeout: 15000,
   },
 })

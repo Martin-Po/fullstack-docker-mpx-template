@@ -324,4 +324,5 @@ La app ve que las migraciones ya están aplicadas y sigue como estaba. Después,
 - **En desarrollo, si la página carga antes de que arranque el server,** Vite muestra un `ECONNREFUSED` en el log. Se arregla recargando.
 - **Si cambiás `app.env`,** reiniciá `npm run dev`.
 - **En Windows, `npm run lint` tarda unos 45 segundos,** por la carpeta compartida con Docker. En la CI tarda unos 5.
+- **Cada test del front puede tardar hasta 15 segundos** (`testTimeout` en `web/vite.config.ts`). El límite de Vitest es 5, y con la máquina cargada un test que llena un formulario entero lo pasaba y fallaba sin estar mal.
 - **El `typescript` de la raíz es TypeScript 6, a propósito.** typescript-eslint todavía no funciona con TypeScript 7, así que la raíz instala la 6 con el alias que recomienda el equipo de TypeScript, y la usa solo ESLint. El server y el front compilan con la 7.
