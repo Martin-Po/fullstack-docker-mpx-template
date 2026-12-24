@@ -43,6 +43,15 @@ describe('Notas', () => {
     expect(await screen.findByText(/todavía no hay notas/i)).toBeInTheDocument()
   })
 
+  test('si no se pudieron cargar, lo dice en vez de "Todavía no hay notas"', async () => {
+    vi.mocked(notasService.getAll).mockRejectedValue(new Error('Network Error'))
+
+    renderNotas()
+
+    expect(await screen.findByText(/no se pudieron cargar las notas/i)).toBeInTheDocument()
+    expect(screen.queryByText(/todavía no hay notas/i)).not.toBeInTheDocument()
+  })
+
   test('al enviar el formulario, crea la nota con lo que se cargó y lo vacía', async () => {
     const user = userEvent.setup()
     vi.mocked(notasService.getAll).mockResolvedValue([])

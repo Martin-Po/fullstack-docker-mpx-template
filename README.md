@@ -11,6 +11,7 @@ Cada app vive bajo su propia ruta (`/demo/`, `/otra-app/`...) y se publica sola 
 - **Calidad:** ESLint, chequeo de tipos y una CI en GitHub Actions que también compila la app.
 - **Producción:** cada push a `main` que pasa los tests se publica solo en la Pi, que arma la imagen allá mismo, y las pestañas que quedaron abiertas avisan que hay una versión nueva. Si una app crece, `vps/` la lleva a un VPS propio.
 - **Login opcional:** usuarios propios de la app, sesión en una cookie, pantalla para entrar y una pantalla para que el admin maneje los usuarios. Se activa o se apaga con `LOGIN` en `app.env`.
+- **Página de muestra:** cada pantalla en los casos difíciles de provocar (vacía, cargando, con error), con un botón para cada uno.
 - **Ejemplo:** el módulo `notas`, completo de punta a punta, para usar de molde o borrar.
 
 ## Qué necesitás en la PC
@@ -79,8 +80,21 @@ web/
                       Usuarios.tsx: la de usuarios, para el admin)
   src/services/       las llamadas a la API, con axios
   src/context/        el aviso global (useAlert) y la sesión (useSesion)
+  muestra.html        la página de muestra, solo en desarrollo
+  src/muestra/        sus casos, con datos inventados, y el server falso que los contesta
   src/tests/          setup.ts: lo común a todos los tests; espera hasta 3 s a que aparezca algo
 ```
+
+## La página de muestra
+
+Con `npm run dev`, en http://localhost:5173/demo/muestra.html. Arriba hay un botón para cada caso (sin notas, cargando, error al cargar, sesión vencida…) y otro para verla con el ancho de un celular. Abajo va la app de verdad, sin copias: lo que se ve ahí es lo que se publica. Tocar otra vez el mismo botón empieza el caso de nuevo.
+
+Sirve para revisar cómo queda una pantalla antes de escribir sus tests, sobre todo lo que cuesta provocar a mano.
+
+- **Cómo funciona:** no usa el server ni la base. `web/src/muestra/server.ts` contesta todos los pedidos de axios, así que los servicios y las pantallas no cambian.
+- **Para agregar un caso:** sumalo a `casos` en `web/src/muestra/casos.ts`, con lo que tiene que contestar cada pedido. Lo que no dice el caso lo contesta `rutasDeSiempre`. Con `pagina`, abre otra página de la app.
+- **Datos:** siempre inventados, porque se suben con el repo.
+- **En producción no está:** el build arma solo `index.html`.
 
 ## Crear una app desde el template
 
@@ -113,6 +127,7 @@ En el front:
 
 - **Los archivos:** `web/src/components/Notas.tsx`, `web/src/components/NotaForm.tsx`, `web/src/services/notas.ts` y `web/src/tests/Notas.test.tsx`.
 - **La página principal:** en `web/src/App.tsx`, la ruta `/` muestra `<Notas />`. Cambiala por tu página.
+- **La página de muestra:** en `web/src/muestra/casos.ts`, cambiá las notas y sus casos por los de tu app, y lo mismo en `web/src/tests/Muestra.test.tsx`.
 
 Después, `npm run lint`, `npm run typecheck` y `npm test` muestran si quedó algo colgado.
 

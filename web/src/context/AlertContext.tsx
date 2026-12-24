@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import axios from 'axios'
 import type { AlertColor } from '@mui/material'
 import { logger } from '../utils/logger.ts'
+import { esSesionVencida, SESION_VENCIDA } from '../utils/sesionVencida.ts'
 
 // Avisos flotantes para toda la app. Desde cualquier componente:
 //   const { showAlert } = useAlert()
@@ -59,6 +60,12 @@ export const AlertProvider = ({ children }: { children: ReactNode }) => {
   const showAlert = useCallback(({ message, severity, duration = 4000, error }: ShowAlertOptions) => {
     if (error) {
       logger.error(error)
+    }
+    // Quien hizo el pedido también avisa, después de SesionContext: sin esto, su aviso
+    // («login required») taparía al de la sesión vencida
+    if (esSesionVencida(error)) {
+      setAlert({ id: Date.now(), message: SESION_VENCIDA, severity: 'warning', duration })
+      return
     }
     setAlert({
       id: Date.now(),

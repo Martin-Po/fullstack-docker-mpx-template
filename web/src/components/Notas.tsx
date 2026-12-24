@@ -26,13 +26,17 @@ const formatFecha = (fecha: string) =>
 const Notas = () => {
   const [notas, setNotas] = useState<Nota[]>([])
   const [cargando, setCargando] = useState(true)
+  const [fallo, setFallo] = useState(false)
   const { showAlert } = useAlert()
 
   useEffect(() => {
     notasService
       .getAll()
       .then(setNotas)
-      .catch(error => showAlert({ error }))
+      .catch(error => {
+        setFallo(true)
+        showAlert({ error })
+      })
       .finally(() => setCargando(false))
   }, [showAlert])
 
@@ -90,7 +94,9 @@ const Notas = () => {
           {cargando ? (
             <CircularProgress aria-label="Cargando notas" />
           ) : notas.length === 0 ? (
-            <Typography color="text.secondary">Todavía no hay notas.</Typography>
+            <Typography color="text.secondary">
+              {fallo ? 'No se pudieron cargar las notas. Recargá la página para probar de nuevo.' : 'Todavía no hay notas.'}
+            </Typography>
           ) : (
             <Stack spacing={2}>
               {notas.map(nota => (

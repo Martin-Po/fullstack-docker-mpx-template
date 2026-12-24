@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import axios from 'axios'
 import sesionService, { type Usuario } from '../services/sesion.ts'
+import { esSesionVencida, SESION_VENCIDA } from '../utils/sesionVencida.ts'
 import { useAlert } from './AlertContext.tsx'
 
 // La sesión del login para toda la app. Desde cualquier componente:
@@ -50,9 +51,9 @@ export const SesionProvider = ({ children }: { children: ReactNode }) => {
   // se vuelve al login. El 401 del login mismo (contraseña mala) lo maneja el formulario.
   useEffect(() => {
     const id = axios.interceptors.response.use(undefined, (error: unknown) => {
-      if (axios.isAxiosError(error) && error.response?.status === 401 && !error.config?.url?.endsWith('/login')) {
+      if (esSesionVencida(error)) {
         if (usuarioRef.current) {
-          showAlert({ message: 'Tu sesión venció: volvé a entrar', severity: 'warning' })
+          showAlert({ message: SESION_VENCIDA, severity: 'warning' })
         }
         cambiarUsuario(null)
       }
