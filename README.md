@@ -52,6 +52,7 @@ Todos corren en Docker.
 
 ```
 CLAUDE.md             las reglas del código y lo que falta depurar
+docs/juegos.md        la guía para hacer un juego en grupo; si la app no es un juego, se borra
 app.env               el nombre de la app (el único lugar donde va) y si usa login
 compose.yml           solo para la PC: la base, el entorno de desarrollo y la prueba de producción
 Dockerfile            la imagen de producción

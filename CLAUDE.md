@@ -1,5 +1,7 @@
 # Reglas del código
 
+Si la app es un juego en grupo, leer primero `docs/juegos.md`.
+
 Valen para cada cambio. La versión que manda es la del template: si una regla cambia, se cambia ahí y se copia a las apps. La sección «Para depurar» es propia de cada repo.
 
 ## Una sola fuente de la verdad
@@ -31,6 +33,15 @@ Valen para cada cambio. La versión que manda es la del template: si una regla c
 ## Que se pueda seguir a mano
 
 - El camino es siempre ruta → controlador (valida) → modelo (consulta). Sin capas de más ni efectos escondidos.
+
+## Lo que sirve para otras apps
+
+Al cerrar un cambio, ver si le sirve a otra app:
+
+- Si sirve el código, se propone pasarlo al template.
+- Si el código no se puede pasar, pero dejó algo aprendido, va como regla en este archivo, en el template.
+- Si es solo de juegos en grupo, va a la guía de juegos del template (`docs/juegos.md`).
+- El template es público: nada de datos, nombres ni direcciones del proyecto.
 
 ## Cómo se depura
 
