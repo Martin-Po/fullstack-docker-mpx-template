@@ -173,6 +173,17 @@ La nueva copia los valores de la que terminó y guarda de cuál viene (`anterior
 - **Definí qué pasa cuando se acaba el contenido,** y avisalo antes de arrancar la ronda.
 - **Las partidas jugadas de verdad no se borran:** su historial es lo que evita repetir.
 
+### Elegir el contenido
+
+- **Para decidir mucho en poco tiempo, una página que muestra una sola cosa por vez,** con un tilde y una cruz. Así se revisaron más de 200 pares de preguntas de una sentada.
+  - Primero lo que ya está, después las sugerencias, y al final lo que quedó afuera.
+  - Se edita solo lo que puede cambiar.
+  - Se guarda en el navegador, tiene «Volver» y termina con un resultado para copiar.
+  - Conviene poder cambiar un voto viejo sin deshacer los que siguen.
+- **Se guarda también lo rechazado, con el motivo.** Enseña a proponer mejor y evita ofrecer dos veces lo mismo.
+- **Se mira lo que contestó la gente, no la respuesta correcta.** Lo que nadie sabe suele andar mejor.
+- **Con partidas jugadas, se mide.** Si con un contenido siempre pasa lo mismo (por ejemplo, descubren enseguida al del rol oculto), se revisa. Con pocas rondas puede ser casualidad.
+
 ### El historial
 
 - Una página con la tabla de jugadores y cada partida ronda por ronda. Se calcula con lo que ya se guarda de cada ronda, sin tablas nuevas, y con la misma regla de ganadores que la pantalla final.
