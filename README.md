@@ -51,6 +51,7 @@ Todos corren en Docker.
 ## Cómo está organizado
 
 ```
+CLAUDE.md             las reglas del código y lo que falta depurar
 app.env               el nombre de la app (el único lugar donde va) y si usa login
 compose.yml           solo para la PC: la base, el entorno de desarrollo y la prueba de producción
 Dockerfile            la imagen de producción
@@ -102,7 +103,7 @@ Sirve para revisar cómo queda una pantalla antes de escribir sus tests, sobre t
 2. **Nombre:** cambialo en `app.env`, solo con minúsculas, números y guiones. De ahí salen la ruta de la app (`/<nombre>/`), la de la API (`/<nombre>/api/`) y el nombre de la base en producción.
 3. **Nombre visible:** el título de la pestaña va en `web/index.html` y el de la barra, en `web/src/components/structures/HomeStructure.tsx`; ese nombre es también el link al inicio. El ícono es `web/public/favicon.svg`.
 4. **Colores:** van en `web/src/theme.ts`. Alcanza con el `main` de cada color, para el modo claro y para el oscuro. En los componentes, usá siempre los colores del tema (`color="primary"`, `sx={{ color: 'text.secondary' }}`) y nunca un hex: así el modo oscuro anda solo.
-5. **El ejemplo `notas`:** sacalo o usalo de base, como se explica abajo.
+5. **El ejemplo `notas`:** sacalo o usalo de base, como se explica abajo. En `CLAUDE.md` quedan las reglas del código: de su lista «Para depurar», sacá lo de `notas`.
 6. **Login:** decidí si la app lo usa, con `LOGIN=si` o `LOGIN=no` en `app.env` (ver [Login](#login)).
 7. **Probar:** `npm run setup` y `npm run dev`. Con login, creá tu usuario con `npm run usuarios`.
 8. **Primer push a `main`:** si pasan los tests, la CI crea la rama `deploy`, que es la que publica la Pi.
