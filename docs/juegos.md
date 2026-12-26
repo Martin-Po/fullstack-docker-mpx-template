@@ -199,6 +199,7 @@ La nueva copia los valores de la que terminó y guarda de cuál viene (`anterior
 - **El empate se tiene que ver:** los empatados con borde y los demás apagados.
 - **Si se puede jugar sin tele,** el celular muestra también lo público.
 - **El QR** va sobre fondo blanco, para que se lea en modo oscuro. En React, `qrcode.react`.
+- **El sonido sale solo de la tele.** Con todos en el mismo lugar, los celulares sonando a la vez molestan. Lleva un botón para apagarlo, y ese navegador lo recuerda. El navegador no deja sonar hasta que alguien toca la pantalla: el botón tiene que decirlo («Tocá»).
 
 ## 10. Base de datos
 
@@ -228,6 +229,7 @@ Qué probar:
 - **En la web,** jsdom no tiene `EventSource`: se reemplaza por uno de prueba.
 - **Con reloj falso,** se avanza de a poco (100 ms): de un salto, los pasos no se encadenan.
 - **Lo que se guarda en memoria del server** se mezcla entre tests si la base reinicia los ids.
+- **Una partida entera en el navegador,** con el server de verdad sobre la base de los tests, la tele y dos celulares, antes de subir un cambio grande de pantallas. Encuentra lo que la muestra no: un nombre largo en el desempate, la página del celular que se ensancha.
 
 ## 12. Animaciones
 
@@ -238,13 +240,39 @@ Qué probar:
 - **Ningún paso puede mostrar algo que la vista todavía no hace público.**
 - **Con «reducir movimiento»,** va directo al último paso.
 - **Sin librerías:** alcanza con `keyframes` de CSS y `element.animate` para deslizar.
+- **Cada voto se ve llegar,** de a uno, y mueve algo que todos entienden (una aguja, una barra). El decisivo, último y más lento.
+- **Las fotos, grandes.** Con manos y pies dibujados alrededor del círculo, la cara de cada uno festeja, llora o se desmaya sin tocar la foto. Con poco dibujo, fue lo que más gustó.
+
+### Elegir el estilo
+
+1. **El concepto del juego, en palabras y confirmado,** antes de dibujar. Si no está claro, salen estilos lindos que cuentan otra cosa, y hay que tirarlos.
+2. **Cuadros quietos** de dos o tres mundos distintos, todos con los mismos momentos.
+3. **El material del que se eligió** (chapa, papel, madera), también en cuadros quietos. Es lo que le saca lo genérico.
+4. **Recién ahí, la animación y el sonido,** en una muestra con un botón por momento.
+
+Al pasarlo a la app, la lista de control sale de dos lados: de la app vieja, para no perder funciones, y de la muestra aprobada, para no perder detalles (el sonido y el fondo se olvidan fácil).
+
+### El final de la partida
+
+- **En la última ronda no se muestran los puntos antes.** Se pasa directo a la animación del ganador, y ahí se cargan. Si la tabla sale primero, ya no hay suspenso.
+- **Nada lo adelanta:** ni el celular, ni un nombre más grande, ni un lugar distinto en la fila. El celular dice «Miren la tele» lo que dura la animación más larga y un poco más, con un botón para ver el resultado ya.
+- **Varias animaciones, y a cada partida le toca una según su código.** Así no cansa, y el que recarga ve la misma.
+- **Un solo dibujo final.** Una función pura arma los puestos, los empates y el gesto de cada uno, y cada animación es solo otra manera de llegar ahí. Agregar una no toca el resto.
+- **Casos para mirar:** ganar por un punto o por mucho, empate en el primero, varios terceros, 4 y 10 jugadores.
 
 Lo que ya hubo que corregir:
 
 - Un `transform` en el padre deja la animación atrás de los vecinos, aunque tenga `zIndex`.
 - Un `filter` en el padre también afecta lo que va adentro.
 - Los envoltorios de cada efecto quedan siempre en el árbol. Si aparecen en un paso, React dibuja de nuevo lo de adentro y repite las animaciones anteriores.
-- Lo que se mueve no puede agrandar el contenido (`overflow-x: clip`): si no, achica toda la tele.
+- Lo que se mueve no puede agrandar el contenido (`overflow-x: clip`): si no, achica toda la tele y ensancha la página del celular.
+- Una animación cortada a la mitad (alguien recarga, otra partida, «reducir movimiento») tiene que dejar todo en su lugar. Se prueba cortándola.
+
+Cómo se mide que ande fluida:
+
+- Los cuadros por segundo, con el procesador frenado 4 veces (`emulateCPUThrottling`) y el máximo de jugadores.
+- Un navegador por caso: las pestañas de atrás se frenan solas y dan tiempos falsos.
+- Lo que no se puede medir se dice: cómo suena, una tele de verdad y las fotos reales.
 
 ## 13. La página de muestra
 
