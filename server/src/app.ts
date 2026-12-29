@@ -8,8 +8,9 @@ import usuariosRouter from './controllers/usuarios.ts'
 import frontRouter, { versionDelFront } from './controllers/front.ts'
 
 // Arma la app. login dice si usa el login propio: por defecto, lo que diga LOGIN en
-// app.env. Los tests eligen uno u otro.
-export const crearApp = ({ login = config.LOGIN } = {}) => {
+// app.env. claveInterna abre la entrada para otro programa (ver más abajo): por defecto, el
+// secreto, si está. Los tests eligen una cosa u otra.
+export const crearApp = ({ login = config.LOGIN, claveInterna = config.CLAVE_INTERNA } = {}) => {
   const app = express()
 
   // No anunciar que es Express en cada respuesta
@@ -34,6 +35,17 @@ export const crearApp = ({ login = config.LOGIN } = {}) => {
   // Las rutas viven bajo /<APP_NAME>/api, por ejemplo /demo/api/health.
   // El health queda siempre libre: lo consulta Docker.
   app.use(`${config.BASE_PATH}/api/health`, healthRouter)
+
+  // La entrada para otro programa de confianza de la misma red, por ejemplo un panel que
+  // maneja los usuarios de varias apps: las mismas rutas que usa el admin, con una clave en
+  // vez de una sesión. Sin la clave, o sin login, no se monta.
+  if (login && claveInterna) {
+    app.use(
+      `${config.BASE_PATH}/api/interno/usuarios`,
+      middleware.requerirClaveInterna(claveInterna),
+      usuariosRouter,
+    )
+  }
 
   if (login) {
     // Se lee la sesión y se atienden login, logout y sesion

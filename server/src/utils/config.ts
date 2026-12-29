@@ -29,6 +29,9 @@ const schema = z.object({
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).optional(),
   // Login propio de la app: usuarios, sesión y pantalla para entrar
   LOGIN: z.enum(['si', 'no']).default('si'),
+  // Opcional: con esta clave, otro programa de confianza maneja los usuarios (ver app.ts).
+  // Sin ella, esa entrada no existe.
+  CLAVE_INTERNA: z.string().min(32, 'la clave interna lleva al menos 32 caracteres').optional(),
 
   // Base de datos. El nombre y el usuario, si no se indican, son el de la app.
   DB_HOST: z.string().default('localhost'),
@@ -44,8 +47,9 @@ const schema = z.object({
 // Si falta algo o tiene un valor inválido, la app no arranca y dice qué es.
 const result = schema.safeParse({
   ...process.env,
-  // La contraseña es el único secreto: primero el archivo, si no la variable de entorno
+  // Los secretos: primero el archivo, si no la variable de entorno
   DB_PASSWORD: safeRead('/run/secrets/db_password') ?? process.env.DB_PASSWORD,
+  CLAVE_INTERNA: safeRead('/run/secrets/clave_interna') ?? process.env.CLAVE_INTERNA,
 })
 if (!result.success) {
   throw new Error(`Configuración inválida:\n${z.prettifyError(result.error)}`)
@@ -61,6 +65,7 @@ const config = {
   BASE_PATH: `/${env.APP_NAME}`,
   LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'development' ? 'debug' : 'info'),
   LOGIN: env.LOGIN === 'si',
+  CLAVE_INTERNA: env.CLAVE_INTERNA,
 
   DB_HOST: env.DB_HOST,
   DB_PORT: env.DB_PORT,

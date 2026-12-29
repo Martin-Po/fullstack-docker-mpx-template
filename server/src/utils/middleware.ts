@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import type { Request, Response, NextFunction } from 'express'
 import { z } from 'zod'
 import config from './config.ts'
@@ -70,6 +71,22 @@ const soloAdmin = (request: Request, response: Response, next: NextFunction) => 
   next()
 }
 
+// Para la entrada de otro programa (ver app.ts): la clave va en el header X-Clave-Interna.
+// Se comparan los hashes, que miden siempre lo mismo, y en tiempo constante: así lo que
+// tarda no da pistas.
+const requerirClaveInterna = (clave: string) => {
+  const sha256 = (texto: string) => crypto.createHash('sha256').update(texto).digest()
+  const esperada = sha256(clave)
+  return (request: Request, response: Response, next: NextFunction) => {
+    if (!crypto.timingSafeEqual(sha256(request.get('X-Clave-Interna') ?? ''), esperada)) {
+      logger.warn(`Clave interna incorrecta: ${request.method} ${request.originalUrl}`)
+      response.status(403).json({ error: 'clave interna incorrecta' })
+      return
+    }
+    next()
+  }
+}
+
 const unknownEndpoint = (request: Request, response: Response) => {
   logger.warn(`Endpoint desconocido: ${request.method} ${request.originalUrl}`)
   response.status(404).json({ error: 'unknown endpoint' })
@@ -121,6 +138,7 @@ export default {
   sesionExtractor,
   requerirSesion,
   soloAdmin,
+  requerirClaveInterna,
   unknownEndpoint,
   errorHandler,
 }

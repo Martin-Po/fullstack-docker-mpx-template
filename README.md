@@ -159,7 +159,7 @@ Es solo el puerto de tu PC, el que va en DBeaver: adentro de Docker la app sigue
 
 ## Secretos
 
-- **Dónde están:** son archivos en `secrets/`, que git ignora, y los genera `npm run setup`. Hoy hay uno solo: `db_password`.
+- **Dónde están:** son archivos en `secrets/`, que git ignora, y los genera `npm run setup`. Hoy hay uno solo: `db_password`. Hay otro opcional, `clave_interna`, que se crea a mano si hace falta (ver [Que otro programa maneje los usuarios](#que-otro-programa-maneje-los-usuarios)).
 - **Cómo los lee la app:** de `/run/secrets/<nombre>`, donde los monta Docker. Si el archivo no está, los toma de la variable de entorno; así corren los tests en la CI.
 - **Para agregar uno:** sumalo a la lista `SECRETS` de `scripts/setup.mjs`, a `secrets:` en `compose.yml` y a `server/src/utils/config.ts`.
 - **Nunca van en el código ni en `app.env`.**
@@ -242,6 +242,15 @@ A veces una parte de la app tiene que verse sin entrar, aunque el resto pida log
   ```
 
 Ojo con lo que devuelven esas rutas: lo ve cualquiera que tenga el link. Y en la Pi, si la app tiene clave de Nginx, desde afuera de casa se pide igual (ver [En la Pi: la clave de Nginx](#en-la-pi-la-clave-de-nginx)).
+
+### Que otro programa maneje los usuarios
+
+Sirve si tenés varias apps y un panel aparte para manejar los usuarios de todas. Es opcional y viene apagado.
+
+- **Se prende con un secreto,** `clave_interna`, de 32 caracteres o más: el archivo `/run/secrets/clave_interna`, o la variable `CLAVE_INTERNA`. Sin él, o con `LOGIN=no`, la entrada no existe.
+- **La entrada** es `/<nombre>/api/interno/usuarios`: las mismas rutas de la pantalla de usuarios (ver la lista, crear, cambiar la contraseña, dar de baja y de alta), con las mismas reglas. En vez de una sesión pide la clave, en el header `X-Clave-Interna`.
+- **La clave no sirve para nada más** de la API, y la sesión de un admin no la reemplaza.
+- **Es para la red interna.** Quien tenga la clave maneja todos los usuarios, también a los admins: usá una distinta en cada app, y que el proxy no deje pasar `/<nombre>/api/interno` desde afuera. En la Pi, el repo `infra` ya lo cierra, y `clave-interna <nombre>` crea la clave.
 
 ### `http` y `https`
 
