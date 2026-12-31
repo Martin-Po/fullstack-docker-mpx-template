@@ -29,6 +29,8 @@ const schema = z.object({
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).optional(),
   // Login propio de la app: usuarios, sesión y pantalla para entrar
   LOGIN: z.enum(['si', 'no']).default('si'),
+  // Cuántos días sin usarla dura la sesión del login. 400 es lo máximo que acepta un navegador.
+  SESION_DIAS: z.coerce.number().int().min(1).max(400).default(7),
   // Opcional: con esta clave, otro programa de confianza maneja los usuarios (ver app.ts).
   // Sin ella, esa entrada no existe.
   CLAVE_INTERNA: z.string().min(32, 'la clave interna lleva al menos 32 caracteres').optional(),
@@ -65,6 +67,7 @@ const config = {
   BASE_PATH: `/${env.APP_NAME}`,
   LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'development' ? 'debug' : 'info'),
   LOGIN: env.LOGIN === 'si',
+  SESION_DIAS: env.SESION_DIAS,
   CLAVE_INTERNA: env.CLAVE_INTERNA,
 
   DB_HOST: env.DB_HOST,

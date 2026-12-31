@@ -10,6 +10,7 @@ import { AlertProvider } from '../context/AlertContext.tsx'
 import { SesionProvider } from '../context/SesionContext.tsx'
 import sesionService, { type Usuario } from '../services/sesion.ts'
 import notasService from '../services/notas.ts'
+import versionService from '../services/version.ts'
 import { errorHttp } from './errorHttp.ts'
 
 // Los services se reemplazan por funciones de prueba: los tests no llaman a la API
@@ -177,5 +178,25 @@ describe('login', () => {
 
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
     expect(screen.getByText('Tu sesión venció: volvé a entrar')).toBeInTheDocument()
+  })
+
+  test('si lo frena una puerta de afuera de la app, recarga la página y no pide la contraseña', async () => {
+    const recargar = vi.spyOn(versionService, 'recargar').mockImplementation(() => undefined)
+    vi.mocked(sesionService.getEstado).mockResolvedValue({ login: true, usuario: ana })
+    renderApp('/no-existe')
+    await screen.findByRole('button', { name: 'Cuenta' })
+
+    await act(async () => {
+      await axios
+        .get('/demo/api/notas', {
+          adapter: config =>
+            Promise.reject(errorHttp(401, { error: 'hay que volver a entrar', puerta: true }, config.url)),
+        })
+        .catch(() => undefined)
+    })
+
+    expect(recargar).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('heading', { name: 'Entrar' })).not.toBeInTheDocument()
+    recargar.mockRestore()
   })
 })

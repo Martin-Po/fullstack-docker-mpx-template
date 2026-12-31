@@ -6,6 +6,7 @@ import config from '../src/utils/config.ts'
 import { pool } from '../src/utils/db.ts'
 import middleware from '../src/utils/middleware.ts'
 import intentos, { MAX_FALLIDOS, BLOQUEO_MS } from '../src/utils/intentos.ts'
+import { DURACION_MS } from '../src/models/sesiones.ts'
 import usuarios from '../src/models/usuarios.ts'
 import { hashPassword } from '../src/utils/password.ts'
 
@@ -54,7 +55,7 @@ describe('POST /login', () => {
     expect(setCookie).toContain('HttpOnly')
     expect(setCookie).toContain('SameSite=Strict')
     expect(setCookie).toContain(`Path=${config.BASE_PATH}/;`)
-    expect(setCookie).toContain('Max-Age=604800')
+    expect(setCookie).toContain(`Max-Age=${DURACION_MS / 1000}`)
     // Por http, sin Secure: si no, el navegador no la guardaría
     expect(setCookie).not.toContain('Secure')
   })
@@ -328,10 +329,10 @@ describe('vencimiento', () => {
     expect(enseguida.get('Set-Cookie')).toBeUndefined()
 
     // Como si hubiera pasado un día desde la última vez
-    await pool.query("UPDATE sesiones SET vence = CURRENT_TIMESTAMP + interval '6 days'")
+    await pool.query("UPDATE sesiones SET vence = vence - interval '1 day'")
     const despues = await api.get(`${base}/notas`).set('Cookie', cookie).expect(200)
-    expect(primeraCookie(despues)).toContain('Max-Age=604800')
-    expect(await contarSesiones("vence > CURRENT_TIMESTAMP + interval '6 days 23 hours'")).toBe(1)
+    expect(primeraCookie(despues)).toContain(`Max-Age=${DURACION_MS / 1000}`)
+    expect(await contarSesiones(`vence > CURRENT_TIMESTAMP + interval '${DURACION_MS / 1000} seconds' - interval '1 hour'`)).toBe(1)
   })
 })
 

@@ -3,6 +3,7 @@ import axios from 'axios'
 import { Alert, Button, Card, CardContent, Stack, TextField, Typography } from '@mui/material'
 import { useAlert } from '../context/AlertContext.tsx'
 import { useSesion } from '../context/SesionContext.tsx'
+import { esDeLaPuerta } from '../utils/sesionVencida.ts'
 
 // Lo que se muestra cuando el server rechaza el login (ver server/src/controllers/login.ts).
 // Para cualquier otro error devuelve undefined y se usa el aviso de siempre.
@@ -10,7 +11,7 @@ const mensajeDeError = (error: unknown): string | undefined => {
   if (!axios.isAxiosError<{ retryAfter?: number }>(error)) {
     return undefined
   }
-  if (error.response?.status === 401) {
+  if (error.response?.status === 401 && !esDeLaPuerta(error)) {
     return 'Usuario o contraseña incorrectos.'
   }
   if (error.response?.status === 429) {

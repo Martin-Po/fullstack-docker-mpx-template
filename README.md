@@ -208,13 +208,14 @@ La API es `/<nombre>/api/usuarios` (`server/src/controllers/usuarios.ts`), con `
   - *httpOnly*: el JavaScript de la página no la puede leer.
   - `SameSite=Strict`: otro sitio no la puede usar para hacer pedidos en tu nombre.
   - Solo vale para la ruta de la app, porque todas las apps comparten la dirección de la Pi.
-  - Vence a los 7 días sin usarla. Mientras se usa, se renueva.
+  - Vence a los 7 días sin usarla, o los que diga `SESION_DIAS` en `app.env`. Mientras se usa, se renueva.
 - **La base** guarda el hash del código de cada sesión, nunca el código. Las contraseñas se guardan con scrypt.
 - **Salir** (`POST /<nombre>/api/logout`) cierra la sesión de ese dispositivo; las de otros dispositivos siguen.
 - **Cambiar la propia contraseña** (`POST /<nombre>/api/clave`, desde el menú de la cuenta) pide la actual y la nueva. Cierra las sesiones de los otros dispositivos y deja abierta la de este.
 - **Límite de intentos:** con 5 intentos fallidos seguidos para un usuario, el login queda bloqueado 15 minutos, aunque la contraseña sea correcta. Cuentan también los usuarios que no existen, así el bloqueo no delata cuáles existen. Equivocarse con la actual al cambiar la contraseña suma a la misma cuenta, y el bloqueo frena las dos cosas: si no, quien use una sesión que quedó abierta podría probar contraseñas sin freno.
 - **El mismo error para todo:** un usuario que no existe, uno dado de baja y una contraseña mala dan el mismo «Usuario o contraseña incorrectos.» y tardan lo mismo.
 - **Si la sesión vence** mientras se usa la app, el próximo pedido a la API vuelve al login con un aviso.
+- **Si delante de la app hay otra puerta** (un proxy con su propia entrada) y deja de pasar con la página abierta, tiene que contestar 401 con `{ "puerta": true }`. La página se recarga, para que la puerta muestre su entrada, en vez de pedir la contraseña de la app.
 
 ### Qué queda protegido
 

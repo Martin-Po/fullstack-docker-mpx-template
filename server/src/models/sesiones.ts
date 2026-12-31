@@ -1,9 +1,10 @@
 import crypto from 'node:crypto'
+import config from '../utils/config.ts'
 import { pool } from '../utils/db.ts'
 import type { Usuario } from './usuarios.ts'
 
-// La sesión vence a los 7 días sin usarla. Mientras se usa, se renueva.
-export const DURACION_MS = 7 * 24 * 60 * 60 * 1000
+// La sesión vence a los días sin usarla que diga SESION_DIAS (app.env). Mientras se usa, se renueva.
+export const DURACION_MS = config.SESION_DIAS * 24 * 60 * 60 * 1000
 // Para no escribir en la base en cada pedido, se renueva como mucho una vez por hora
 const RENOVAR_CADA_MS = 60 * 60 * 1000
 
