@@ -2,6 +2,7 @@ import express from 'express'
 import config from './utils/config.ts'
 import middleware from './utils/middleware.ts'
 import healthRouter from './controllers/health.ts'
+import internoRouter from './controllers/interno.ts'
 import loginRouter from './controllers/login.ts'
 import notasRouter from './controllers/notas.ts'
 import usuariosRouter from './controllers/usuarios.ts'
@@ -38,17 +39,19 @@ export const crearApp = ({ login = config.LOGIN, claveInterna = config.CLAVE_INT
 
   // La entrada para otro programa de confianza de la misma red, por ejemplo un panel que
   // maneja los usuarios de varias apps: las mismas rutas que usa el admin, con una clave en
-  // vez de una sesión. Sin la clave, o sin login, no se monta.
+  // vez de una sesión, y además un pase para entrar (ver controllers/interno.ts). Sin la clave,
+  // o sin login, no se monta.
   if (login && claveInterna) {
     app.use(
       `${config.BASE_PATH}/api/interno/usuarios`,
       middleware.requerirClaveInterna(claveInterna),
+      internoRouter,
       usuariosRouter,
     )
   }
 
   if (login) {
-    // Se lee la sesión y se atienden login, logout y sesion
+    // Se lee la sesión y se atienden login, entrar, logout y sesion
     app.use(`${config.BASE_PATH}/api`, middleware.sesionExtractor)
     app.use(`${config.BASE_PATH}/api`, loginRouter)
   } else {

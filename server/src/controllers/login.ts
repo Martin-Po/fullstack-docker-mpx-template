@@ -3,10 +3,12 @@ import { Router, type Response } from 'express'
 import { z } from 'zod'
 import usuarios from '../models/usuarios.ts'
 import type { Usuario } from '../models/usuarios.ts'
-import sesiones from '../models/sesiones.ts'
+import sesiones, { seRecuerda } from '../models/sesiones.ts'
 import cookie from '../utils/cookie.ts'
+import config from '../utils/config.ts'
 import intentos from '../utils/intentos.ts'
 import logger from '../utils/logger.ts'
+import pases from '../utils/pases.ts'
 import { hashPassword, passwordSchema, verifyPassword } from '../utils/password.ts'
 
 // Entrar, salir y preguntar quién soy. Se monta en /<APP_NAME>/api solo si LOGIN=si.
@@ -67,8 +69,37 @@ loginRouter.post('/login', async (request, response) => {
   await sesiones.limpiarVencidas()
   const token = await sesiones.crear(usuario.id)
   cookie.poner(request, response, token)
+  cookie.avisar(request, response, token, usuario.username)
   logger.info('Login', { username: usuario.username })
   response.json(datosPublicos(usuario))
+})
+
+// Entrar con un pase, sin escribir la contraseña: acá manda al navegador otro programa de
+// confianza, que lo pidió por la entrada interna (ver controllers/interno.ts). Termina siempre en
+// el inicio de la app: si el pase no sirve, ahí está el login.
+const entrarSchema = z.object({ pase: z.string().max(100) })
+
+loginRouter.get('/entrar', async (request, response) => {
+  const { data } = entrarSchema.safeParse(request.query)
+  const pase = data && pases.gastar(data.pase)
+  const usuario = pase && (await usuarios.getByUsername(pase.username))
+  if (usuario && !usuario.fecha_baja) {
+    let token = request.sesionToken
+    // Si ya había entrado, sigue con la misma sesión. Si era otro usuario, o esa sesión se iba a
+    // borrar al cerrar el navegador y ahora no, se cambia.
+    if (!token || request.usuario?.id !== usuario.id || (pase.recordar && !seRecuerda(token))) {
+      if (token) {
+        await sesiones.borrar(token)
+      }
+      await sesiones.limpiarVencidas()
+      token = await sesiones.crear(usuario.id, pase.recordar)
+    }
+    cookie.poner(request, response, token)
+    cookie.avisar(request, response, token, usuario.username)
+    logger.info('Login con un pase', { username: usuario.username })
+  }
+  response.set('Cache-Control', 'no-store')
+  response.redirect(`${config.BASE_PATH}/`)
 })
 
 // Cierra la sesión de este dispositivo. Responde 204 aunque no hubiera sesión.
@@ -77,6 +108,7 @@ loginRouter.post('/logout', async (request, response) => {
     await sesiones.borrar(request.sesionToken)
   }
   cookie.borrar(request, response)
+  cookie.borrarAviso(request, response)
   response.status(204).end()
 })
 
@@ -113,8 +145,9 @@ loginRouter.post('/clave', async (request, response) => {
   intentos.exito(username)
   await usuarios.setPassword(usuario.username, await hashPassword(nueva))
   await sesiones.borrarDeUsuario(usuario.id)
-  const token = await sesiones.crear(usuario.id)
+  const token = await sesiones.crear(usuario.id, seRecuerda(request.sesionToken ?? ''))
   cookie.poner(request, response, token)
+  cookie.avisar(request, response, token, usuario.username)
   logger.info('Contraseña cambiada', { username: usuario.username })
   response.status(204).end()
 })

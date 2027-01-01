@@ -16,9 +16,15 @@ const hashToken = (token: string) => crypto.createHash('sha256').update(token).d
 // Las columnas del usuario, con el alias de la tabla (u) porque la consulta junta dos
 const USUARIO_COLUMNS = 'u.id, u.username, u.nombre, u.apellido, u.rol, u.fecha_alta, u.fecha_baja'
 
-// Crea una sesión y devuelve el código para la cookie
-const crear = async (usuarioId: number): Promise<string> => {
-  const token = crypto.randomBytes(32).toString('base64url')
+// Las sesiones que no siguen después de cerrar el navegador llevan esta marca en el código. Así se
+// sabe al renovar la cookie, sin guardarlo en la base. La marca es parte del código: sin ella, no vale.
+const CORTA = 'corta.'
+export const seRecuerda = (token: string) => !token.startsWith(CORTA)
+
+// Crea una sesión y devuelve el código para la cookie. recordar: si sigue después de cerrar el
+// navegador.
+const crear = async (usuarioId: number, recordar = true): Promise<string> => {
+  const token = (recordar ? '' : CORTA) + crypto.randomBytes(32).toString('base64url')
   await pool.query(
     `INSERT INTO sesiones (token_hash, usuario_id, vence)
      VALUES ($1, $2, CURRENT_TIMESTAMP + make_interval(secs => $3))`,

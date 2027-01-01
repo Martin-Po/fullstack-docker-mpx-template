@@ -250,6 +250,8 @@ Sirve si tenés varias apps y un panel aparte para manejar los usuarios de todas
 
 - **Se prende con un secreto,** `clave_interna`, de 32 caracteres o más: el archivo `/run/secrets/clave_interna`, o la variable `CLAVE_INTERNA`. Sin él, o con `LOGIN=no`, la entrada no existe.
 - **La entrada** es `/<nombre>/api/interno/usuarios`: las mismas rutas de la pantalla de usuarios (ver la lista, crear, cambiar la contraseña, dar de baja y de alta), con las mismas reglas. En vez de una sesión pide la clave, en el header `X-Clave-Interna`.
+- **También deja entrar sin escribir la contraseña:** `POST /<nombre>/api/interno/usuarios/<usuario>/pase`, con `{"recordar": true}`, devuelve un pase que sirve una sola vez y por un minuto. El panel manda al navegador a `/<nombre>/api/entrar?pase=...`, y la app abre la sesión de ese usuario, igual que con la contraseña. Con `recordar` en `false`, la sesión se borra al cerrar el navegador.
+- **Le avisa al panel quién quedó recordado** en ese navegador: con la clave puesta, la app deja otra cookie, `recuerda_<nombre>`, con el nombre de usuario. No sirve para entrar.
 - **La clave no sirve para nada más** de la API, y la sesión de un admin no la reemplaza.
 - **Es para la red interna.** Quien tenga la clave maneja todos los usuarios, también a los admins: usá una distinta en cada app, y que el proxy no deje pasar `/<nombre>/api/interno` desde afuera. En la Pi, el repo `infra` ya lo cierra, y `clave-interna <nombre>` crea la clave.
 

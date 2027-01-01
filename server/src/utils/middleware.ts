@@ -44,10 +44,12 @@ const sesionExtractor = async (request: Request, response: Response, next: NextF
       request.sesionToken = token
       if (sesion.renovada) {
         cookie.poner(request, response, token)
+        cookie.avisar(request, response, token, sesion.usuario.username)
       }
     } else {
       // Vencida, cerrada o de un usuario dado de baja: que el navegador deje de mandarla
       cookie.borrar(request, response)
+      cookie.borrarAviso(request, response)
     }
   }
   next()

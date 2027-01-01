@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express'
 import config from './config.ts'
-import { DURACION_MS } from '../models/sesiones.ts'
+import { DURACION_MS, seRecuerda } from '../models/sesiones.ts'
 
 // La cookie de la sesión. Lleva solo un código al azar: quién es el usuario lo sabe
 // el server, buscándolo en la base.
@@ -43,9 +43,12 @@ const leer = (request: Request): string | undefined => {
   return undefined
 }
 
+// Cuánto la guarda el navegador. Sin maxAge, la borra al cerrarse.
+const duracion = (token: string) => (seRecuerda(token) ? { maxAge: DURACION_MS } : {})
+
 // Guarda la cookie en el navegador, o la renueva: vence a los 7 días sin uso
 const poner = (request: Request, response: Response, token: string) => {
-  response.cookie(NOMBRE, token, { ...opciones(request), maxAge: DURACION_MS })
+  response.cookie(NOMBRE, token, { ...opciones(request), ...duracion(token) })
 }
 
 // Le dice al navegador que la borre
@@ -53,4 +56,22 @@ const borrar = (request: Request, response: Response) => {
   response.clearCookie(NOMBRE, opciones(request))
 }
 
-export default { leer, poner, borrar }
+// Otra cookie, para que el programa de la entrada interna muestre qué usuario quedó recordado en
+// este navegador. Lleva solo el nombre de usuario: no sirve para entrar. Va con path / porque
+// ese programa vive en otra ruta del mismo servidor. Sin la clave interna no hay a quién avisarle.
+const AVISO = `recuerda_${config.APP_NAME}`
+const opcionesAviso = (request: Request) => ({ ...opciones(request), path: '/' })
+
+const avisar = (request: Request, response: Response, token: string, username: string) => {
+  if (config.CLAVE_INTERNA) {
+    response.cookie(AVISO, username, { ...opcionesAviso(request), ...duracion(token) })
+  }
+}
+
+const borrarAviso = (request: Request, response: Response) => {
+  if (config.CLAVE_INTERNA) {
+    response.clearCookie(AVISO, opcionesAviso(request))
+  }
+}
+
+export default { leer, poner, borrar, avisar, borrarAviso }
